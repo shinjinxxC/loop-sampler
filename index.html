@@ -60,11 +60,17 @@ select{height:30px;max-width:220px;border:1px solid var(--line);border-radius:4p
 .track.recording .rec span::before{border-radius:1px;background:#fff}
 .track.armed .rec span::before{background:#fff}
 .track.drop{outline:3px dashed var(--ink);outline-offset:-3px}
+.bar{display:flex;gap:8px;padding:0 8px 6px}
 .ctl{display:grid;gap:5px;min-width:0}
+.s.fx{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto}
+.s.fx button{height:24px;padding:0 7px;font-size:12px;color:var(--ink)}
+.s.fx button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.s.more{grid-template-columns:auto minmax(0,1fr) 4.6em;padding:6px 0 2px;border-top:1px solid var(--line)}
+.s.more .num{color:var(--ink);text-align:right}
 .r{display:flex;gap:6px}
 .r .gap{margin-left:auto}
 .s{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;color:var(--soft)}
-.s.speed{grid-template-columns:auto minmax(0,1fr) 10.2em auto}
+.s.speed{grid-template-columns:auto minmax(0,1fr) 11em auto}
 .s.speed button{height:24px;padding:0 7px;font-size:12px;color:var(--ink)}
 .s.speed .num{color:var(--ink)}
 
@@ -76,10 +82,11 @@ kbd{font:inherit;color:var(--ink);font-weight:600}
   .dial{position:static;max-width:min(100%,640px)}
   .track{padding:8px 0;margin-bottom:8px}
   .track.sel{padding:8px;margin-inline:-8px}
+  .bar{padding-inline:0}
   .keys{display:none}
 }
 @media (max-width:480px){.s.speed{grid-template-columns:auto minmax(0,1fr) auto}.s.speed .num{grid-column:2;grid-row:2}.r{gap:5px}.r button{padding:0 8px}}
-@media (pointer:coarse){button,select{height:40px}.s.speed button{height:36px}input[type=range]{height:32px}}
+@media (pointer:coarse){button,select{height:40px}.s.speed button,.s.fx button{height:36px}input[type=range]{height:32px}}
 </style>
 </head>
 <body>
@@ -97,14 +104,16 @@ kbd{font:inherit;color:var(--ink);font-weight:600}
   <button id="mic">啟用麥克風</button>
   <label class="field" id="devwrap" hidden><span>輸入</span><select id="dev"></select></label>
   <div class="field"><span>輸入音量</span><div class="meter" id="meter"><i></i></div></div>
-  <label class="field"><span>增益</span><input type="range" id="ingain" min="0" max="4" step="0.05" style="width:100px"><span class="num" id="ingainv"></span></label>
+  <label class="field"><span>增益</span><input type="range" id="ingain" min="0" max="8" step="0.05" style="width:100px"><span class="num" id="ingainv"></span></label>
   <label class="field" title="錄進來的聲音若比節拍慢，往右調；若太早，往左調"><span>對齊微調</span><input type="range" id="lat" min="-100" max="200" step="1" style="width:100px"><span class="num" id="latv" style="min-width:4em"></span></label>
 </section>
 <p id="msg" role="status">越外圈，時間越慢。錄音時請戴耳機，喇叭的聲音才不會被錄進去。</p>
 <div class="stage">
   <div class="dial"><canvas id="dial" role="img" aria-label="六層同心圓，由內到外是第 1 到第 6 軌，正上方的指針是目前播放位置，拖曳可轉動"></canvas>
     <p><span>抓住任一圈轉動，改變播放位置</span><button id="zero" disabled title="取消手動轉動的位移，各圈重新對齊">位置歸零</button></p></div>
-  <section id="tracks" aria-label="音軌"></section>
+  <section id="tracks" aria-label="音軌">
+    <div class="bar"><button id="lock" title="鎖定時，調整任一軌速度，其他軌會等比跟著變"></button><button id="homeall" title="六軌都回到依圓周長度計算的速度">速度全部還原</button></div>
+  </section>
 </div>
 <footer>
   <span class="keys"><kbd>空白鍵</kbd> 播放／停止　<kbd>1–6</kbd> 靜音切換　<kbd>Shift + 1–6</kbd> 錄音</span>
@@ -263,8 +272,9 @@ const SEC=6,BINS=480;
 const LAYERS=[['#f5c451','#14171c'],['#b3c7ba','#14171c'],['#86adb3','#14171c'],['#4b7c93','#f3f5f7'],['#325c79','#f3f5f7'],['#1e3c5a','#f3f5f7']];
 const $=s=>document.querySelector(s);
 const homeRate=id=>1/(id+1);                // 圓周比 1:2:3:4:5:6，流速是它的倒數
-const tracks=LAYERS.map(([c,w],id)=>({id,c,w,data:null,sr:0,peaks:null,vol:.8,tone:0,rate:homeRate(id),rev:false,off:0,mute:false,solo:false}));
-const ui={bpm:0,countin:true,master:.8,ingain:1,lat:0};
+const tracks=LAYERS.map(([c,w],id)=>({id,c,w,data:null,sr:0,peaks:null,vol:.8,tone:0,rate:homeRate(id),rev:false,off:0,mute:false,solo:false,echo:0,etime:.5,efb:.4,verb:0,decay:3}));
+const KEEP=['data','sr','vol','tone','rate','rev','off','mute','solo','echo','etime','efb','verb','decay'];
+const ui={bpm:0,lock:true,countin:true,master:.8,ingain:1,lat:0};
 try{Object.assign(ui,JSON.parse(localStorage.getItem('looper-ui')||'{}'))}catch{}
 let ctx,node,nodes=[],masterNode,inGain,stream,micSrc,boot,clock=0,running=false,rec=null,undo=null,phases=Array(6).fill(0),dirty=true,sel=-1;
 const send=(m,tr)=>node&&node.port.postMessage(m,tr||[]);
@@ -275,16 +285,16 @@ function say(t,err){$('#msg').textContent=t;$('#msg').className=err?'err':''}
 const db=new Promise(res=>{try{const q=indexedDB.open('looper',1);q.onupgradeneeded=()=>q.result.createObjectStore('t');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch{res(null)}});
 const timers={};
 function save(t){clearTimeout(timers[t.id]);timers[t.id]=setTimeout(async()=>{
-  const d=await db;if(!d)return;const {data,sr,vol,tone,rate,rev,off,mute,solo}=t;
-  try{const tx=d.transaction('t','readwrite');tx.onabort=()=>say('瀏覽器空間不足，這次的內容沒有存下來。',true);tx.objectStore('t').put({v:2,data,sr,vol,tone,rate,rev,off,mute,solo},t.id)}catch{}
+  const d=await db;if(!d)return;const o={v:2};for(const k of KEEP)o[k]=t[k];
+  try{const tx=d.transaction('t','readwrite');tx.onabort=()=>say('瀏覽器空間不足，這次的內容沒有存下來。',true);tx.objectStore('t').put(o,t.id)}catch{}
 },300)}
 async function load(){
   const d=await db;if(!d)return;
   await Promise.all(tracks.map(t=>new Promise(r=>{const q=d.transaction('t').objectStore('t').get(t.id);
     q.onsuccess=()=>{if(q.result&&!t.data){
-      const {v,rate,data,sr,vol,tone,rev,off=0,mute,solo}=q.result;Object.assign(t,{data,sr,vol,tone,rev,off,mute,solo});phases[t.id]=off;
-      if(v===2)t.rate=rate;                 // 舊版橫列介面的速度不沿用，改用該層的預設
-      if(data)t.peaks=peaksOf(data);pushTrack(t)}r()};q.onerror=r})));
+      const o=q.result;                     // 舊版橫列介面（沒有 v）的速度不沿用，改用該層的預設
+      for(const k of KEEP)if(o[k]!==undefined&&(k!=='rate'||o.v===2))t[k]=o[k];
+      phases[t.id]=t.off;if(t.data)t.peaks=peaksOf(t.data);pushTrack(t)}r()};q.onerror=r})));
   mix();renderZero();
 }
 
@@ -303,7 +313,7 @@ function init(){return boot||(boot=(async()=>{
   masterNode=new GainNode(ctx,{gain:ui.master});
   const lim=new DynamicsCompressorNode(ctx,{threshold:-3,knee:0,ratio:20,attack:.002,release:.1});
   masterNode.connect(lim).connect(ctx.destination);
-  nodes=tracks.map((t,i)=>{const n=chain(ctx);node.connect(n.lp,i);n.g.connect(masterNode);return n});
+  nodes=tracks.map((t,i)=>{const n=chain(ctx,masterNode);node.connect(n.lp,i);setFx(n,t);return n});
   node.connect(masterNode,6);
   send({t:'tempo',bpm:ui.bpm});
   tracks.forEach(pushTrack);mix();
@@ -312,17 +322,49 @@ async function wake(){
   try{await init();if(ctx.state!=='running')await ctx.resume();return true}
   catch(e){console.error(e);say('音訊無法啟動。請用最新版 Chrome、Edge、Firefox 或 Safari，並從 localhost 或 https 開啟。',true);return false}
 }
-function chain(c){
-  const lp=new BiquadFilterNode(c,{type:'lowpass',frequency:20000}),hp=new BiquadFilterNode(c,{type:'highpass',frequency:20}),g=new GainNode(c);
-  lp.connect(hp).connect(g);return{lp,hp,g};
+/* 每軌：濾波 → 音量 → 直達聲，另外分送到延遲與殘響。效果接在音量之後，靜音或停止時尾音會自然散去。 */
+function chain(c,out){
+  const lp=new BiquadFilterNode(c,{type:'lowpass',frequency:20000}),hp=new BiquadFilterNode(c,{type:'highpass',frequency:20}),g=new GainNode(c),
+    es=new GainNode(c,{gain:0}),dl=new DelayNode(c,{maxDelayTime:2,delayTime:.5}),damp=new BiquadFilterNode(c,{type:'lowpass',frequency:4500,Q:0}),fb=new GainNode(c,{gain:0}),
+    vs=new GainNode(c,{gain:0});
+  lp.connect(hp).connect(g).connect(out);
+  g.connect(es).connect(dl).connect(out);dl.connect(damp).connect(fb).connect(dl);
+  g.connect(vs);dl.connect(vs);
+  return{c,out,lp,hp,g,es,dl,fb,vs,cv:null,decay:0};
+}
+const irs=new Map();
+function impulse(c,sec){                    // 殘響的脈衝響應：左右不同的衰減噪音，高頻先消失
+  const key=c.sampleRate+'/'+sec;if(irs.has(key))return irs.get(key);
+  const sr=c.sampleRate,L=Math.round(sr*sec),pre=Math.round(sr*.012),b=c.createBuffer(2,L+pre,sr);let seed=7;
+  for(let ch=0;ch<2;ch++){
+    const d=b.getChannelData(ch);let y=0;
+    for(let i=0;i<L;i++){
+      seed=(seed*1664525+1013904223)>>>0;const t=i/L;
+      y+=((seed/2147483648-1)-y)*(.75*Math.exp(-3*t)+.06);
+      d[i+pre]=y*Math.exp(-6.9*t)*Math.min(1,i/(sr*.004));
+    }
+  }
+  if(irs.size>12)irs.clear();irs.set(key,b);return b;
+}
+function setReverb(n,t){
+  if(!t.verb||n.decay===t.decay)return;
+  const v=new ConvolverNode(n.c,{buffer:impulse(n.c,t.decay)});
+  if(n.cv){n.vs.disconnect(n.cv);const old=n.cv;setTimeout(()=>old.disconnect(),t.decay*1000+500)}   // 舊的尾音讓它響完
+  n.vs.connect(v).connect(n.out);n.cv=v;n.decay=t.decay;
+}
+function setFx(n,t,now){                    // now: 離線匯出時直接設定，不做平滑
+  const w=n.c.currentTime,set=(p,v,k)=>now?p.value=v:p.setTargetAtTime(v,w,k);
+  set(n.lp.frequency,Math.min(lpHz(t),n.c.sampleRate/2.05),.015);set(n.hp.frequency,hpHz(t),.015);
+  set(n.es.gain,t.echo,.02);set(n.dl.delayTime,t.etime,.06);set(n.fb.gain,t.efb,.02);set(n.vs.gain,t.verb*1.8,.02);
+  if(now||!n.cv)setReverb(n,t);
+  else{clearTimeout(n.timer);n.timer=setTimeout(()=>setReverb(n,t),150)}
 }
 const audible=t=>!t.mute&&(t.solo||!tracks.some(x=>x.solo));
 const lpHz=t=>t.tone<0?20000*Math.pow(150/20000,-t.tone):20000;
 const hpHz=t=>t.tone>0?20*Math.pow(200,t.tone):20;
 function mix(){
   if(nodes.length)tracks.forEach((t,i)=>{const n=nodes[i],w=ctx.currentTime;
-    n.g.gain.setTargetAtTime(audible(t)?t.vol*t.vol:0,w,.008);
-    n.lp.frequency.setTargetAtTime(Math.min(lpHz(t),ctx.sampleRate/2.05),w,.015);n.hp.frequency.setTargetAtTime(hpHz(t),w,.015)});
+    n.g.gain.setTargetAtTime(audible(t)?t.vol*t.vol:0,w,.008);setFx(n,t)});
   tracks.forEach(render);
 }
 function resample(d,from,to){
@@ -386,7 +428,7 @@ function onEngine({data:m}){
     }
   }else if(m.t==='off'){t.off=m.off;save(t);renderZero()}
   else if(m.t==='recstart'){if(rec)rec.on=true;say(`第 ${m.id+1} 軌錄音中，錄滿 6 秒會自動停止。`);render(t)}
-  else if(m.t==='done'){rec=null;t.off=0;renderZero();keepUndo(t);setData(t,m.data,ctx.sampleRate);say(`第 ${m.id+1} 軌錄好了，以 ${t.rate.toFixed(2)}× 播放。`)}
+  else if(m.t==='done'){rec=null;t.off=0;renderZero();keepUndo(t);setData(t,m.data,ctx.sampleRate);say(`第 ${m.id+1} 軌錄好了，以 ${t.rate.toFixed(t.rate<.1?3:2)}× 播放。`)}
   else if(m.t==='discard'){rec=null;render(t);say('錄音已取消。')}
 }
 async function togglePlay(){
@@ -394,6 +436,14 @@ async function togglePlay(){
   if(running||rec)send({t:'stop'});else send({t:'play'});
 }
 function clearTrack(t){keepUndo(t);setData(t,null,0);pushTrack(t);say(`第 ${t.id+1} 軌已清除，可以按「復原」找回。`)}
+const RMIN=-5,RMAX=2;                       // 速度範圍（2 的次方）：0.031× 到 4×
+function setRate(t,to){
+  if(ui.lock){                              // 等比：任何一軌碰到範圍邊界時全部一起停，比例不會跑掉
+    let k=to/t.rate;
+    k=Math.min(k,...tracks.map(x=>2**RMAX/x.rate));k=Math.max(k,...tracks.map(x=>2**RMIN/x.rate));
+    for(const x of tracks){x.rate*=k;if(Math.abs(x.rate/homeRate(x.id)-1)<1e-6)x.rate=homeRate(x.id);shape(x)}
+  }else{t.rate=Math.min(2**RMAX,Math.max(2**RMIN,to));shape(t)}
+}
 function shape(t){send({t:'shape',id:t.id,rate:t.rate,rev:t.rev});save(t);render(t)}
 async function importFile(t,f){
   if(!f||(rec&&rec.id===t.id)||!await wake())return;
@@ -408,22 +458,21 @@ async function importFile(t,f){
 }
 async function renderMix(sec){
   const on=tracks.filter(t=>t.data&&audible(t));if(!on.length)return null;
-  const sr=on[0].sr,L=Math.round(sr*sec),oc=new OfflineAudioContext(1,L,sr);
+  const sr=on[0].sr,L=Math.round(sr*sec),oc=new OfflineAudioContext(2,L,sr);
   const eng=await makeEngine(oc,{tracks:tracks.map(t=>({buf:on.includes(t)?resample(t.data,t.sr,sr):null,rate:t.rate,rev:t.rev,off:t.off}))});
   for(const t of on){
-    const n=chain(oc);n.g.gain.value=t.vol*t.vol*ui.master;n.lp.frequency.value=Math.min(lpHz(t),sr/2.05);n.hp.frequency.value=hpHz(t);
-    eng.connect(n.lp,t.id);n.g.connect(oc.destination);
+    const n=chain(oc,oc.destination);n.g.gain.value=t.vol*t.vol*ui.master;setFx(n,t,true);eng.connect(n.lp,t.id);
   }
-  const d=(await oc.startRendering()).getChannelData(0);
-  let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));const k=pk>.99?.99/pk:1;
-  for(let i=0;i<L;i++)d[i]*=k*Math.min(1,(L-1-i)/480);
+  const b=await oc.startRendering(),d=[b.getChannelData(0),b.getChannelData(1)];
+  let pk=0;for(const c of d)for(const v of c)pk=Math.max(pk,Math.abs(v));const k=pk>.99?.99/pk:1;
+  for(const c of d)for(let i=0;i<L;i++)c[i]*=k*Math.min(1,(L-1-i)/480);
   return{d,sr};
 }
-function wav({d,sr}){
-  const v=new DataView(new ArrayBuffer(44+d.length*2)),s=(o,x)=>[...x].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
-  s(0,'RIFF');v.setUint32(4,36+d.length*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
-  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,d.length*2,true);
-  for(let i=0;i<d.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+function wav({d,sr}){                       // d: 每聲道一個陣列
+  const C=d.length,L=d[0].length,B=C*2,v=new DataView(new ArrayBuffer(44+L*B)),s=(o,x)=>[...x].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  s(0,'RIFF');v.setUint32(4,36+L*B,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,C,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*B,true);v.setUint16(32,B,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,L*B,true);
+  let o=44;for(let i=0;i<L;i++)for(let c=0;c<C;c++,o+=2)v.setInt16(o,Math.max(-1,Math.min(1,d[c][i]))*32767,true);
   return new Blob([v],{type:'audio/wav'});
 }
 async function exportMix(){
@@ -448,21 +497,26 @@ tracks.forEach(t=>{
   const n=t.id+1,el=t.el=document.createElement('div');el.className='track';el.style.setProperty('--c',t.c);el.style.setProperty('--w',t.w);
   el.innerHTML=`<button class="rec"><b>${n}</b><span></span></button>
   <div class="ctl"><div class="r"><button data-a="mute">靜音</button><button data-a="solo">獨奏</button><button data-a="rev">反轉</button><button data-a="load" class="gap">載入</button><button data-a="clear">清除</button></div>
-  <div class="s speed"><span>速度</span><input type="range" data-s="rate" min="-3" max="1" step="0.001" aria-label="第 ${n} 軌速度"><span class="num"></span><button data-a="home" title="回到依圓周長度計算的速度">還原</button></div>
-  <div class="s"><span>音量</span><input type="range" data-s="vol" min="0" max="1" step="0.01" aria-label="第 ${n} 軌音量"><span title="往左濾掉高音，往右濾掉低音，雙擊歸零">濾波</span><input type="range" data-s="tone" min="-1" max="1" step="0.02" aria-label="第 ${n} 軌濾波" title="往左濾掉高音，往右濾掉低音，雙擊歸零"></div></div>`;
+  <div class="s speed"><span>速度</span><input type="range" data-s="rate" min="-5" max="2" step="0.001" aria-label="第 ${n} 軌速度"><span class="num"></span><button data-a="home" title="回到依圓周長度計算的速度">還原</button></div>
+  <div class="s"><span>音量</span><input type="range" data-s="vol" min="0" max="1" step="0.01" aria-label="第 ${n} 軌音量"><span title="往左濾掉高音，往右濾掉低音，雙擊歸零">濾波</span><input type="range" data-s="tone" min="-1" max="1" step="0.02" aria-label="第 ${n} 軌濾波" title="往左濾掉高音，往右濾掉低音，雙擊歸零"></div>
+  <div class="s fx"><span>延遲</span><input type="range" data-s="echo" min="0" max="1" step="0.01" aria-label="第 ${n} 軌延遲量"><span>殘響</span><input type="range" data-s="verb" min="0" max="1" step="0.01" aria-label="第 ${n} 軌殘響量"><button data-a="more" aria-expanded="false" aria-label="第 ${n} 軌效果細節">細節</button></div>
+  <div class="s more" hidden><span>延遲時間</span><input type="range" data-s="etime" min="0.05" max="2" step="0.01" aria-label="第 ${n} 軌延遲時間"><span class="num" data-v="etime"></span>
+  <span>延遲回授</span><input type="range" data-s="efb" min="0" max="0.9" step="0.01" aria-label="第 ${n} 軌延遲回授"><span class="num" data-v="efb"></span>
+  <span>殘響長度</span><input type="range" data-s="decay" min="0.5" max="8" step="0.1" aria-label="第 ${n} 軌殘響長度"><span class="num" data-v="decay"></span></div></div>`;
   $('#tracks').append(el);
   el.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     const a=b.dataset.a;
     if(b.classList.contains('rec'))toggleRec(t);
-    else if(a==='home'){t.rate=homeRate(t.id);shape(t)}
+    else if(a==='home')setRate(t,homeRate(t.id));
     else if(a==='rev'){t.rev=!t.rev;shape(t)}
     else if(a==='mute'||a==='solo'){t[a]=!t[a];save(t);mix()}
     else if(a==='clear')clearTrack(t);
+    else if(a==='more'){const m=el.querySelector('.more');m.hidden=!m.hidden;b.setAttribute('aria-expanded',!m.hidden)}
     else if(a==='load'){fileFor=t;$('#file').value='';$('#file').click()}
   };
-  el.querySelector('[data-s=rate]').oninput=e=>{t.rate=Math.pow(2,+e.target.value);shape(t)};
-  for(const k of['vol','tone'])el.querySelector(`[data-s=${k}]`).oninput=e=>{t[k]=+e.target.value;save(t);mix()};
+  el.querySelector('[data-s=rate]').oninput=e=>{setRate(t,2**+e.target.value)};
+  for(const k of['vol','tone','echo','verb','etime','efb','decay'])el.querySelector(`[data-s=${k}]`).oninput=e=>{t[k]=+e.target.value;save(t);mix()};
   el.querySelector('[data-s=tone]').ondblclick=()=>{t.tone=0;save(t);mix()};
   el.onpointerenter=()=>pick(t.id);
   dropZone(el,()=>t);
@@ -474,11 +528,13 @@ function render(t){
   const lab=mine?(rec.on?'停止':'預備'):has?'重錄':'錄音';q('.rec span').textContent=lab;q('.rec').setAttribute('aria-label',`第 ${t.id+1} 軌${lab}`);
   for(const a of['mute','solo','rev'])q(`[data-a=${a}]`).setAttribute('aria-pressed',t[a]);
   q('[data-a=clear]').disabled=!has||mine;q('[data-a=load]').disabled=mine;
-  const txt=`${t.rate.toFixed(2)}×　${(SEC/t.rate).toFixed(1)} 秒/圈`,s=q('[data-s=rate]');
+  const txt=`${t.rate.toFixed(t.rate<.1?3:2)}×　${(SEC/t.rate).toFixed(1)} 秒/圈`,s=q('[data-s=rate]');
   if(Math.abs(s.value-Math.log2(t.rate))>.0006)s.value=Math.log2(t.rate);
   s.setAttribute('aria-valuetext',txt);q('.speed .num').textContent=txt;
   q('[data-a=home]').disabled=Math.abs(t.rate-homeRate(t.id))<1e-9;
-  q('[data-s=vol]').value=t.vol;q('[data-s=tone]').value=t.tone;dirty=true;
+  $('#homeall').disabled=tracks.every(x=>Math.abs(x.rate-homeRate(x.id))<1e-9);
+  for(const k of['vol','tone','echo','verb','etime','efb','decay'])q(`[data-s=${k}]`).value=t[k];
+  q('[data-v=etime]').textContent=Math.round(t.etime*1000)+' ms';q('[data-v=efb]').textContent=Math.round(t.efb*100)+'%';q('[data-v=decay]').textContent=t.decay.toFixed(1)+' 秒';dirty=true;
 }
 
 /* ---------- 同心圓 ----------
@@ -584,12 +640,15 @@ let label='';
 function renderUI(){
   document.querySelectorAll('#metro button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.b===ui.bpm));
   $('#countin').setAttribute('aria-pressed',ui.countin);
+  $('#lock').setAttribute('aria-pressed',ui.lock);$('#lock').textContent=ui.lock?'速度比例：已鎖定':'速度比例：未鎖定';
   $('#master').value=ui.master;$('#ingain').value=ui.ingain;$('#lat').value=ui.lat;
   $('#ingainv').textContent=ui.ingain.toFixed(1)+'×';$('#latv').textContent=(ui.lat>0?'+':'')+ui.lat+' ms';saveUI();
 }
 $('#play').onclick=togglePlay;
 $('#metro').onclick=e=>{if(e.target.dataset.b==null)return;ui.bpm=+e.target.dataset.b;send({t:'tempo',bpm:ui.bpm});renderUI();dirty=true};
 $('#countin').onclick=()=>{ui.countin=!ui.countin;renderUI()};
+$('#lock').onclick=()=>{ui.lock=!ui.lock;renderUI();say(ui.lock?'已鎖定速度比例，調整一軌，其他軌會等比跟著變。':'已取消鎖定，每一軌的速度各自獨立。')};
+$('#homeall').onclick=()=>{tracks.forEach(t=>{t.rate=homeRate(t.id)});tracks.forEach(shape)};
 $('#master').oninput=e=>{ui.master=+e.target.value;if(masterNode)masterNode.gain.setTargetAtTime(ui.master,ctx.currentTime,.01);renderUI()};
 $('#ingain').oninput=e=>{ui.ingain=+e.target.value;if(inGain)inGain.gain.setTargetAtTime(ui.ingain,ctx.currentTime,.01);renderUI()};
 $('#lat').oninput=e=>{ui.lat=+e.target.value;renderUI()};
