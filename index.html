@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六軌 Loop Sampler</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#dfe3e8; --panel:#f3f5f7; --ink:#14171c; --soft:#4d5561; --line:#b4bbc5; --empty:#cdd3db; --rec:#d81e1e;
+  font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  font-size:14px; line-height:1.4; color:var(--ink); background:var(--bg);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:18px 16px 28px}
+main{max-width:1360px;margin:0 auto}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:4px;height:30px;padding:0 10px;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+:focus-visible{outline:3px solid #1d63d8;outline-offset:2px}
+input[type=range]{accent-color:var(--ink);min-width:0;width:100%;margin:0;height:22px}
+.num{font-variant-numeric:tabular-nums}
+.seg{display:inline-flex}
+.seg button{border-radius:0;margin-left:-1px;padding:0 9px}
+.seg button:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.seg button:last-child{border-radius:0 4px 4px 0}
+
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin-bottom:12px}
+h1{font-size:20px;font-weight:700;margin:0}
+#play{height:46px;min-width:112px;font-size:17px;font-weight:600;background:var(--ink);border-color:var(--ink);color:#fff}
+#clock{font-size:28px;font-weight:600;min-width:4.2em}
+#clock small{font-size:14px;font-weight:400;color:var(--soft)}
+.field{display:flex;align-items:center;gap:8px;color:var(--soft)}
+.field>span:first-child{white-space:nowrap}
+.field button{color:var(--ink)} .field button[aria-pressed=true]{color:#fff}
+.input{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:12px}
+select{height:30px;max-width:220px;border:1px solid var(--line);border-radius:4px;background:var(--panel);padding:0 6px}
+.meter{width:130px;height:10px;background:var(--empty);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}
+.meter.hot i{background:var(--rec)}
+#msg{min-height:20px;margin:0 0 10px;font-weight:500}
+#msg.err{color:#ab1212}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:28px;align-items:start}
+.dial{position:sticky;top:12px;width:100%;max-width:max(420px,calc(100vh - 222px));margin:0 auto}
+.dial p{display:flex;justify-content:center;align-items:center;gap:14px;margin:8px 0 0;color:var(--soft)}
+.dial p button{color:var(--ink)}
+.dial canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;clip-path:circle(50%);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.track{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:8px;border-radius:6px;scroll-margin:12px}
+.track+.track{margin-top:2px}
+.track.sel{background:#cfd6df}
+.rec{height:auto;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:600}
+.rec b{width:30px;height:30px;border-radius:50%;background:var(--c);color:var(--w);font-size:16px;line-height:30px}
+.rec span{font-size:12px;display:flex;align-items:center;gap:4px}
+.rec span::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--rec)}
+.track.recording .rec,.track.armed .rec{background:var(--rec);border-color:var(--rec);color:#fff}
+.track.recording .rec span::before{border-radius:1px;background:#fff}
+.track.armed .rec span::before{background:#fff}
+.track.drop{outline:3px dashed var(--ink);outline-offset:-3px}
+.ctl{display:grid;gap:5px;min-width:0}
+.r{display:flex;gap:6px}
+.r .gap{margin-left:auto}
+.s{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;color:var(--soft)}
+.s.speed{grid-template-columns:auto minmax(0,1fr) 10.2em auto}
+.s.speed button{height:24px;padding:0 7px;font-size:12px;color:var(--ink)}
+.s.speed .num{color:var(--ink)}
+
+footer{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:16px;color:var(--soft)}
+footer div{display:flex;gap:8px;flex-wrap:wrap;align-items:center} footer button,footer select{color:var(--ink)}
+kbd{font:inherit;color:var(--ink);font-weight:600}
+@media (max-width:1000px){
+  .stage{grid-template-columns:minmax(0,1fr);gap:14px}
+  .dial{position:static;max-width:min(100%,640px)}
+  .track{padding:8px 0;margin-bottom:8px}
+  .track.sel{padding:8px;margin-inline:-8px}
+  .keys{display:none}
+}
+@media (max-width:480px){.s.speed{grid-template-columns:auto minmax(0,1fr) auto}.s.speed .num{grid-column:2;grid-row:2}.r{gap:5px}.r button{padding:0 8px}}
+@media (pointer:coarse){button,select{height:40px}.s.speed button{height:36px}input[type=range]{height:32px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>六軌 Loop Sampler</h1>
+  <button id="play">播放</button>
+  <div id="clock" class="num" title="第 1 軌預設速度的時間">0.0 <small>/ 6 秒</small></div>
+  <div class="field"><span>節拍器</span><div class="seg" id="metro" role="group" aria-label="節拍器">
+    <button data-b="0">關</button><button data-b="80" title="6 秒 = 2 小節">80</button><button data-b="120" title="6 秒 = 3 小節">120</button><button data-b="160" title="6 秒 = 4 小節">160</button></div></div>
+  <button id="countin" title="從停止狀態開始錄音時，先數 4 拍">預備拍</button>
+  <label class="field"><span>總音量</span><input type="range" id="master" min="0" max="1" step="0.01" style="width:110px"></label>
+</header>
+<section class="input" aria-label="輸入設定">
+  <button id="mic">啟用麥克風</button>
+  <label class="field" id="devwrap" hidden><span>輸入</span><select id="dev"></select></label>
+  <div class="field"><span>輸入音量</span><div class="meter" id="meter"><i></i></div></div>
+  <label class="field"><span>增益</span><input type="range" id="ingain" min="0" max="4" step="0.05" style="width:100px"><span class="num" id="ingainv"></span></label>
+  <label class="field" title="錄進來的聲音若比節拍慢，往右調；若太早，往左調"><span>對齊微調</span><input type="range" id="lat" min="-100" max="200" step="1" style="width:100px"><span class="num" id="latv" style="min-width:4em"></span></label>
+</section>
+<p id="msg" role="status">越外圈，時間越慢。錄音時請戴耳機，喇叭的聲音才不會被錄進去。</p>
+<div class="stage">
+  <div class="dial"><canvas id="dial" role="img" aria-label="六層同心圓，由內到外是第 1 到第 6 軌，正上方的指針是目前播放位置，拖曳可轉動"></canvas>
+    <p><span>抓住任一圈轉動，改變播放位置</span><button id="zero" disabled title="取消手動轉動的位移，各圈重新對齊">位置歸零</button></p></div>
+  <section id="tracks" aria-label="音軌"></section>
+</div>
+<footer>
+  <span class="keys"><kbd>空白鍵</kbd> 播放／停止　<kbd>1–6</kbd> 靜音切換　<kbd>Shift + 1–6</kbd> 錄音</span>
+  <div><button id="undo" disabled>復原</button>
+  <label class="field"><span>匯出長度</span><select id="exlen"><option value="36">36 秒</option><option value="60" selected>1 分鐘</option><option value="180">3 分鐘</option><option value="360">6 分鐘</option></select></label>
+  <button id="export">匯出混音 WAV</button></div>
+</footer>
+<input type="file" id="file" accept="audio/*" hidden>
+</main>
+
+<script>
+/* ---------- 音訊引擎：每一軌有自己的相位與流速 ---------- */
+function engineSource(){
+  const SEC=6, F=480;                       // F: 接縫淡化長度
+  registerProcessor('looper',class extends AudioWorkletProcessor{
+    constructor(o){
+      super();
+      this.N=Math.round(sampleRate*SEC);
+      // ph: 播放位置（取樣點）；v: 目前帶方向的流速，會平滑追上 rate/rev
+      // nat: 沒被手轉動時應在的位置；off: 手轉出來的位移；hold: 手正抓著；d: 還沒追上手的距離
+      this.tr=Array.from({length:6},(_,id)=>({id,buf:null,g:0,rate:1,rev:false,v:1,ph:0,nat:0,off:0,hold:false,loose:false,d:0,zero:false,swap:null}));
+      this.w=80/sampleRate;
+      this.run=false;this.stopping=false;this.clock=0;this.bpm=120;this.metro=false;
+      this.rec=null;this.n=0;this.lvl=0;this.pk=0;this.pkPos=0;this.ck=0;this.ckF=0;this.ckP=0;
+      this.slew=1-Math.exp(-1/(sampleRate*.05));
+      const init=o.processorOptions&&o.processorOptions.tracks;
+      if(init){init.forEach((x,i)=>Object.assign(this.tr[i],x,{off:x.off*this.N}));this.play()}
+      this.port.onmessage=e=>this.on(e.data);
+    }
+    play(){this.run=true;this.stopping=false;this.clock=0;this.home()}
+    mod(x){const N=this.N;x%=N;if(x<0)x+=N;return x>=N?0:x}
+    settle(t){t.ph=this.mod(t.ph+t.d);t.d=0;t.loose=false;t.v=t.rev?-t.rate:t.rate;t.off=this.mod(t.ph-t.nat);this.port.postMessage({t:'off',id:t.id,off:t.off/this.N})}
+    home(){
+      for(const t of this.tr){
+        if(t.loose&&!t.hold)this.settle(t);
+        t.nat=0;if(!t.hold){t.ph=t.off;t.v=t.rev?-t.rate:t.rate}
+      }
+    }
+    moving(){return this.run&&this.clock>=0}
+    on(m){
+      const t=this.tr[m.id];
+      if(m.t==='play')this.play();
+      else if(m.t==='stop'){this.stopRec();this.stopping=this.run}
+      else if(m.t==='tempo'){this.metro=m.bpm>0;if(m.bpm)this.bpm=m.bpm}
+      else if(m.t==='buf')t.swap={buf:m.data};
+      else if(m.t==='shape'){t.rate=m.rate;t.rev=m.rev}
+      else if(m.t==='off'){t.off=m.off*this.N;if(!this.moving()&&!t.hold)t.ph=t.off}
+      else if(m.t==='grab'){if(!this.moving()&&!t.loose)t.v=0;if(!t.loose)t.d=0;t.hold=t.loose=true;t.zero=false}
+      else if(m.t==='drag')t.d+=m.d*this.N;
+      else if(m.t==='drop')t.hold=false;    // 剩下的距離由 loose 階段走完
+      else if(m.t==='zero'){for(const x of this.tr)if(!x.hold)x.zero=true}
+      else if(m.t==='rec'){
+        this.rec={id:m.id,next:m.next,tail:new Float32Array(F),wait:Math.max(0,m.lat),count:0,elapsed:0,len:this.N,on:false,swapped:false};
+        if(!this.run||this.stopping){
+          this.play();
+          if(m.countin)this.clock=-Math.round(4*60/this.bpm*sampleRate);
+        }
+      }
+      else if(m.t==='recstop'){const waiting=this.rec&&!this.rec.on;this.stopRec();if(waiting)this.stopping=this.run}
+    }
+    stopRec(){
+      const r=this.rec;if(!r)return;
+      if(!r.on){this.rec=null;this.port.postMessage({t:'discard',id:r.id});return}
+      if(r.elapsed<this.N)r.len=Math.min(r.len,Math.max(1,r.elapsed));
+    }
+    // 從錄音起點算起滿 6 秒的那一刻，新素材剛好從頭播出
+    swapRec(r){
+      const t=this.tr[r.id],N=this.N;
+      t.v=t.rev?-t.rate:t.rate;t.ph=(((r.elapsed-N)*t.v)%N+N)%N;
+      t.nat=t.ph;t.off=0;t.loose=t.hold;t.d=0;t.zero=false;
+      t.buf=r.next;t.swap=null;t.g=0;r.swapped=true;
+    }
+    finish(r){
+      const N=this.N,b=r.next;this.rec=null;
+      if(r.len<sampleRate*.1){this.port.postMessage({t:'discard',id:r.id});return}
+      if(r.len===N)for(let i=0;i<F;i++){const k=i/F;b[i]=b[i]*k+r.tail[i]*(1-k)}
+      else for(let i=0;i<F;i++){const k=i/F;b[i]*=k;b[r.len-1-i]*=k}
+      if(!r.swapped)this.swapRec(r);
+      this.port.postMessage({t:'done',id:r.id,data:b.slice()});
+    }
+    process(inputs,outs){
+      const inp=inputs[0]&&inputs[0][0],N=this.N,len=outs[0][0].length,step=1/240;
+      for(let i=0;i<len;i++){
+        const x=inp?inp[i]:0,ax=Math.abs(x);if(ax>this.lvl)this.lvl=ax;
+        const r=this.rec;
+        if(r){
+          if(!r.on&&this.clock>=0){r.on=true;this.port.postMessage({t:'recstart',id:r.id})}
+          if(r.on){
+            if(r.elapsed===N&&!r.swapped)this.swapRec(r);
+            if(r.wait>0)r.wait--;
+            else{
+              const c=r.count++;
+              if(c<N){r.next[c]=x;this.pkPos=c;if(ax>this.pk)this.pk=ax}else r.tail[c-N]=x;
+              if(r.count>=r.len+(r.len===N?F:0))this.finish(r);
+            }
+            r.elapsed++;
+          }
+        }
+        const on=this.run&&!this.stopping&&this.clock>=0;let busy=false;
+        for(let k=0;k<6;k++){
+          const t=this.tr[k],mine=this.rec&&this.rec.on&&this.rec.id===k&&!this.rec.swapped;
+          if((on||t.loose)&&t.buf&&!mine&&!t.swap&&!t.zero)t.g=Math.min(1,t.g+step);
+          else{
+            t.g=Math.max(0,t.g-step);
+            if(t.g===0){
+              if(t.swap){t.buf=t.swap.buf;t.swap=null}
+              if(t.zero){t.zero=t.loose=false;t.d=t.off=0;t.ph=t.nat;t.v=t.rev?-t.rate:t.rate}
+            }
+          }
+          let y=0;
+          if(t.g>0&&t.buf){
+            if(!t.hold)busy=true;
+            const a=Math.floor(t.ph),f=t.ph-a,b=t.buf;
+            y=b[a];
+            if(f){                          // 三次內插，放慢時聲音比較乾淨
+              const p=b[(a+N-1)%N],q=b[(a+1)%N],s=b[(a+2)%N];
+              y=y+.5*f*(q-p+f*(2*p-5*y+4*q-s+f*(3*(y-q)+s-p)));
+            }
+            y*=t.g;
+          }
+          outs[k][0][i]=y;
+          const goal=t.rev?-t.rate:t.rate,mv=this.run&&this.clock>=0;
+          if(t.loose){                      // 像手按在唱片上：平滑追著手；放開後走到手離開的位置，再接回原速
+            const base=t.hold||!mv?0:goal;
+            t.v+=this.w*this.w*t.d-2*this.w*(t.v-base);t.ph=this.mod(t.ph+t.v);t.d-=t.v-base;
+            if(mv)t.nat=this.mod(t.nat+goal);
+            if(!t.hold&&Math.abs(t.d)<.5&&Math.abs(t.v-base)<1e-3)this.settle(t);
+          }else if(mv){
+            if(t.v!==goal){t.v+=(goal-t.v)*this.slew;if(Math.abs(goal-t.v)<1e-6)t.v=goal}
+            t.ph=this.mod(t.ph+t.v);t.nat=this.mod(t.nat+t.v);
+          }
+        }
+        if(this.run&&!this.stopping){
+          const bf=60/this.bpm*sampleRate,b=Math.floor(this.clock/bf);
+          if((this.metro||this.clock<0)&&b!==Math.floor((this.clock-1)/bf)){this.ck=1;this.ckF=(b%4===0?1500:1000)*2*Math.PI/sampleRate;this.ckP=0}
+        }
+        let c=0;if(this.ck>.001){c=Math.sin(this.ckP)*this.ck*.4;this.ckP+=this.ckF;this.ck*=1-150/sampleRate}
+        outs[6][0][i]=c;
+        if(this.run){if(this.stopping&&!busy){this.run=this.stopping=false;this.clock=0;this.home()}else this.clock++}
+      }
+      this.n+=len;
+      if(this.n>=512){
+        const r=this.rec;
+        this.port.postMessage({t:'s',clock:this.clock,run:this.run&&!this.stopping,lvl:this.lvl,ph:this.tr.map(t=>t.ph/N),
+          rp:r&&r.on&&!r.swapped?Math.min(1,r.elapsed/N):-1,pk:r&&r.on&&r.wait<=0&&r.count<=N?this.pk:-1,pos:this.pkPos/N});
+        this.n=0;this.lvl=0;this.pk=0;
+      }
+      return true;
+    }
+  });
+}
+
+/* ---------- 狀態 ---------- */
+const SEC=6,BINS=480;
+// 由內到外：醒著的燈光 → 最深層的海。w 是波形與數字的顏色
+const LAYERS=[['#f5c451','#14171c'],['#b3c7ba','#14171c'],['#86adb3','#14171c'],['#4b7c93','#f3f5f7'],['#325c79','#f3f5f7'],['#1e3c5a','#f3f5f7']];
+const $=s=>document.querySelector(s);
+const homeRate=id=>1/(id+1);                // 圓周比 1:2:3:4:5:6，流速是它的倒數
+const tracks=LAYERS.map(([c,w],id)=>({id,c,w,data:null,sr:0,peaks:null,vol:.8,tone:0,rate:homeRate(id),rev:false,off:0,mute:false,solo:false}));
+const ui={bpm:0,countin:true,master:.8,ingain:1,lat:0};
+try{Object.assign(ui,JSON.parse(localStorage.getItem('looper-ui')||'{}'))}catch{}
+let ctx,node,nodes=[],masterNode,inGain,stream,micSrc,boot,clock=0,running=false,rec=null,undo=null,phases=Array(6).fill(0),dirty=true,sel=-1;
+const send=(m,tr)=>node&&node.port.postMessage(m,tr||[]);
+const saveUI=()=>{try{localStorage.setItem('looper-ui',JSON.stringify(ui))}catch{}};
+function say(t,err){$('#msg').textContent=t;$('#msg').className=err?'err':''}
+
+/* ---------- 本機儲存（IndexedDB） ---------- */
+const db=new Promise(res=>{try{const q=indexedDB.open('looper',1);q.onupgradeneeded=()=>q.result.createObjectStore('t');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch{res(null)}});
+const timers={};
+function save(t){clearTimeout(timers[t.id]);timers[t.id]=setTimeout(async()=>{
+  const d=await db;if(!d)return;const {data,sr,vol,tone,rate,rev,off,mute,solo}=t;
+  try{const tx=d.transaction('t','readwrite');tx.onabort=()=>say('瀏覽器空間不足，這次的內容沒有存下來。',true);tx.objectStore('t').put({v:2,data,sr,vol,tone,rate,rev,off,mute,solo},t.id)}catch{}
+},300)}
+async function load(){
+  const d=await db;if(!d)return;
+  await Promise.all(tracks.map(t=>new Promise(r=>{const q=d.transaction('t').objectStore('t').get(t.id);
+    q.onsuccess=()=>{if(q.result&&!t.data){
+      const {v,rate,data,sr,vol,tone,rev,off=0,mute,solo}=q.result;Object.assign(t,{data,sr,vol,tone,rev,off,mute,solo});phases[t.id]=off;
+      if(v===2)t.rate=rate;                 // 舊版橫列介面的速度不沿用，改用該層的預設
+      if(data)t.peaks=peaksOf(data);pushTrack(t)}r()};q.onerror=r})));
+  mix();renderZero();
+}
+
+/* ---------- 音訊接線 ---------- */
+async function makeEngine(c,opt){
+  const url=URL.createObjectURL(new Blob(['('+engineSource+')()'],{type:'text/javascript'}));
+  await c.audioWorklet.addModule(url);URL.revokeObjectURL(url);
+  return new AudioWorkletNode(c,'looper',{numberOfInputs:1,numberOfOutputs:7,outputChannelCount:Array(7).fill(1),channelCount:1,channelCountMode:'explicit',processorOptions:opt||{}});
+}
+function init(){return boot||(boot=(async()=>{
+  if(!window.AudioWorkletNode)throw Error('no-worklet');
+  ctx=new AudioContext({latencyHint:'interactive'});
+  node=await makeEngine(ctx);
+  node.port.onmessage=onEngine;
+  inGain=new GainNode(ctx,{gain:ui.ingain});inGain.connect(node);
+  masterNode=new GainNode(ctx,{gain:ui.master});
+  const lim=new DynamicsCompressorNode(ctx,{threshold:-3,knee:0,ratio:20,attack:.002,release:.1});
+  masterNode.connect(lim).connect(ctx.destination);
+  nodes=tracks.map((t,i)=>{const n=chain(ctx);node.connect(n.lp,i);n.g.connect(masterNode);return n});
+  node.connect(masterNode,6);
+  send({t:'tempo',bpm:ui.bpm});
+  tracks.forEach(pushTrack);mix();
+})().catch(e=>{boot=null;throw e}))}
+async function wake(){
+  try{await init();if(ctx.state!=='running')await ctx.resume();return true}
+  catch(e){console.error(e);say('音訊無法啟動。請用最新版 Chrome、Edge、Firefox 或 Safari，並從 localhost 或 https 開啟。',true);return false}
+}
+function chain(c){
+  const lp=new BiquadFilterNode(c,{type:'lowpass',frequency:20000}),hp=new BiquadFilterNode(c,{type:'highpass',frequency:20}),g=new GainNode(c);
+  lp.connect(hp).connect(g);return{lp,hp,g};
+}
+const audible=t=>!t.mute&&(t.solo||!tracks.some(x=>x.solo));
+const lpHz=t=>t.tone<0?20000*Math.pow(150/20000,-t.tone):20000;
+const hpHz=t=>t.tone>0?20*Math.pow(200,t.tone):20;
+function mix(){
+  if(nodes.length)tracks.forEach((t,i)=>{const n=nodes[i],w=ctx.currentTime;
+    n.g.gain.setTargetAtTime(audible(t)?t.vol*t.vol:0,w,.008);
+    n.lp.frequency.setTargetAtTime(Math.min(lpHz(t),ctx.sampleRate/2.05),w,.015);n.hp.frequency.setTargetAtTime(hpHz(t),w,.015)});
+  tracks.forEach(render);
+}
+function resample(d,from,to){
+  if(from===to)return d;const N=Math.round(to*SEC),o=new Float32Array(N),k=from/to;
+  for(let i=0;i<N;i++){const p=i*k,a=Math.floor(p),x=d[a]||0;o[i]=x+((d[a+1]||0)-x)*(p-a)}return o;
+}
+function pushTrack(t){
+  if(!node)return;
+  if(t.data&&t.sr!==ctx.sampleRate){t.data=resample(t.data,t.sr,ctx.sampleRate);t.sr=ctx.sampleRate}
+  const d=t.data&&t.data.slice();
+  send({t:'shape',id:t.id,rate:t.rate,rev:t.rev});send({t:'off',id:t.id,off:t.off});send({t:'buf',id:t.id,data:d},d?[d.buffer]:[]);
+}
+function peaksOf(d){const p=new Float32Array(BINS);for(let i=0;i<d.length;i++){const b=Math.floor(i*BINS/d.length),a=Math.abs(d[i]);if(a>p[b])p[b]=a}return p}
+
+/* ---------- 麥克風 ---------- */
+async function openMic(id){
+  if(!await wake())return false;
+  if(!navigator.mediaDevices){say('這個網址不能使用麥克風。請從 localhost 或 https 開啟。',true);return false}
+  try{
+    const a={echoCancellation:false,noiseSuppression:false,autoGainControl:false};if(id)a.deviceId={exact:id};
+    const s=await navigator.mediaDevices.getUserMedia({audio:a});
+    if(stream)stream.getTracks().forEach(x=>x.stop());if(micSrc)micSrc.disconnect();
+    stream=s;micSrc=ctx.createMediaStreamSource(s);micSrc.connect(inGain);
+    const tk=s.getAudioTracks()[0];
+    tk.onended=()=>{if(stream===s){stream=null;$('#mic').hidden=false;$('#devwrap').hidden=true;say('輸入裝置已中斷，請重新啟用麥克風。',true)}};
+    const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'),cur=tk.getSettings().deviceId;
+    $('#dev').replaceChildren(...list.map((d,i)=>new Option(d.label||('輸入 '+(i+1)),d.deviceId,false,d.deviceId===cur)));
+    $('#mic').hidden=true;$('#devwrap').hidden=false;return true;
+  }catch(e){
+    say(e.name==='NotAllowedError'?'麥克風權限被拒絕。請在網址列的網站設定允許麥克風，再按一次。':e.name==='NotFoundError'?'找不到麥克風，請接上輸入裝置後再試。':'麥克風無法開啟，可能正被其他程式使用。',true);return false;
+  }
+}
+function latency(){
+  const s=stream&&stream.getAudioTracks()[0].getSettings().latency;
+  return (ctx.outputLatency||ctx.baseLatency||0)+(s||.01)+ui.lat/1000;
+}
+
+/* ---------- 動作 ---------- */
+let opening=false;
+async function toggleRec(t){
+  if(rec){const same=rec.id===t.id;send({t:'recstop'});if(!same)say('已停下目前的錄音，再按一次就能錄這一軌。');return}
+  if(opening)return;opening=true;
+  const ok=stream?await wake():await openMic();opening=false;
+  if(!ok)return;
+  const next=new Float32Array(Math.round(ctx.sampleRate*SEC));
+  rec={id:t.id,on:false,at:-1,peaks:new Float32Array(BINS)};
+  send({t:'rec',id:t.id,next,lat:Math.round(latency()*ctx.sampleRate),countin:ui.countin},[next.buffer]);
+  if(!running&&ui.countin)say('預備拍之後開始錄音。');
+  pick(t.id);render(t);
+}
+function keepUndo(t){undo={id:t.id,data:t.data,sr:t.sr};$('#undo').disabled=false}
+function setData(t,data,sr){Object.assign(t,{data,sr,peaks:data&&peaksOf(data)});save(t);render(t)}
+function onEngine({data:m}){
+  const t=tracks[m.id];
+  if(m.t==='s'){
+    if(running!==m.run||m.run||m.ph.some((p,i)=>p!==phases[i]))dirty=true;
+    clock=m.clock;running=m.run;phases=m.ph;meter(m.lvl);
+    if(rec&&rec.on){
+      rec.at=m.rp;
+      if(m.pk>=0){const b=Math.min(BINS-1,Math.floor(m.pos*BINS));rec.peaks[b]=Math.max(rec.peaks[b],m.pk);rec.path=null}
+    }
+  }else if(m.t==='off'){t.off=m.off;save(t);renderZero()}
+  else if(m.t==='recstart'){if(rec)rec.on=true;say(`第 ${m.id+1} 軌錄音中，錄滿 6 秒會自動停止。`);render(t)}
+  else if(m.t==='done'){rec=null;t.off=0;renderZero();keepUndo(t);setData(t,m.data,ctx.sampleRate);say(`第 ${m.id+1} 軌錄好了，以 ${t.rate.toFixed(2)}× 播放。`)}
+  else if(m.t==='discard'){rec=null;render(t);say('錄音已取消。')}
+}
+async function togglePlay(){
+  if(!await wake())return;
+  if(running||rec)send({t:'stop'});else send({t:'play'});
+}
+function clearTrack(t){keepUndo(t);setData(t,null,0);pushTrack(t);say(`第 ${t.id+1} 軌已清除，可以按「復原」找回。`)}
+function shape(t){send({t:'shape',id:t.id,rate:t.rate,rev:t.rev});save(t);render(t)}
+async function importFile(t,f){
+  if(!f||(rec&&rec.id===t.id)||!await wake())return;
+  try{
+    const b=await ctx.decodeAudioData(await f.arrayBuffer()),N=Math.round(ctx.sampleRate*SEC),d=new Float32Array(N),L=Math.min(N,b.length);
+    for(let c=0;c<b.numberOfChannels;c++){const s=b.getChannelData(c);for(let i=0;i<L;i++)d[i]+=s[i]/b.numberOfChannels}
+    if(L<N)for(let i=0;i<Math.min(240,L);i++)d[L-1-i]*=i/240;          // 剛好 6 秒的 loop 不淡化，保留原本的接縫
+    if(rec&&rec.id===t.id)return;
+    keepUndo(t);setData(t,d,ctx.sampleRate);pushTrack(t);
+    say(b.duration>SEC+.01?`已載入「${f.name}」的前 6 秒到第 ${t.id+1} 軌。`:`已載入「${f.name}」到第 ${t.id+1} 軌。`);
+  }catch{say('這個檔案無法讀取，請改用 WAV、MP3 或 M4A。',true)}
+}
+async function renderMix(sec){
+  const on=tracks.filter(t=>t.data&&audible(t));if(!on.length)return null;
+  const sr=on[0].sr,L=Math.round(sr*sec),oc=new OfflineAudioContext(1,L,sr);
+  const eng=await makeEngine(oc,{tracks:tracks.map(t=>({buf:on.includes(t)?resample(t.data,t.sr,sr):null,rate:t.rate,rev:t.rev,off:t.off}))});
+  for(const t of on){
+    const n=chain(oc);n.g.gain.value=t.vol*t.vol*ui.master;n.lp.frequency.value=Math.min(lpHz(t),sr/2.05);n.hp.frequency.value=hpHz(t);
+    eng.connect(n.lp,t.id);n.g.connect(oc.destination);
+  }
+  const d=(await oc.startRendering()).getChannelData(0);
+  let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));const k=pk>.99?.99/pk:1;
+  for(let i=0;i<L;i++)d[i]*=k*Math.min(1,(L-1-i)/480);
+  return{d,sr};
+}
+function wav({d,sr}){
+  const v=new DataView(new ArrayBuffer(44+d.length*2)),s=(o,x)=>[...x].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  s(0,'RIFF');v.setUint32(4,36+d.length*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,d.length*2,true);
+  for(let i=0;i<d.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+  return new Blob([v],{type:'audio/wav'});
+}
+async function exportMix(){
+  const b=$('#export');b.disabled=true;say('正在匯出…');
+  try{
+    const o=$('#exlen').selectedOptions[0],m=await renderMix(+o.value);
+    if(!m){say('目前沒有可匯出的聲音。先錄一軌，或解除靜音。',true);return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(wav(m));a.download='loop-mix.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    say(`已匯出 loop-mix.wav（${o.text}）。`);
+  }catch(e){console.error(e);say('匯出失敗，請選短一點的長度再試。',true)}
+  finally{b.disabled=false}
+}
+
+/* ---------- 音軌控制 ---------- */
+let fileFor=null;
+function dropZone(el,which){
+  el.addEventListener('dragover',e=>{e.preventDefault();const t=which(e);tracks.forEach(x=>x.el.classList.toggle('drop',x===t))});
+  el.addEventListener('dragleave',()=>tracks.forEach(x=>x.el.classList.remove('drop')));
+  el.addEventListener('drop',e=>{e.preventDefault();tracks.forEach(x=>x.el.classList.remove('drop'));const t=which(e);if(t)importFile(t,e.dataTransfer.files[0])});
+}
+tracks.forEach(t=>{
+  const n=t.id+1,el=t.el=document.createElement('div');el.className='track';el.style.setProperty('--c',t.c);el.style.setProperty('--w',t.w);
+  el.innerHTML=`<button class="rec"><b>${n}</b><span></span></button>
+  <div class="ctl"><div class="r"><button data-a="mute">靜音</button><button data-a="solo">獨奏</button><button data-a="rev">反轉</button><button data-a="load" class="gap">載入</button><button data-a="clear">清除</button></div>
+  <div class="s speed"><span>速度</span><input type="range" data-s="rate" min="-3" max="1" step="0.001" aria-label="第 ${n} 軌速度"><span class="num"></span><button data-a="home" title="回到依圓周長度計算的速度">還原</button></div>
+  <div class="s"><span>音量</span><input type="range" data-s="vol" min="0" max="1" step="0.01" aria-label="第 ${n} 軌音量"><span title="往左濾掉高音，往右濾掉低音，雙擊歸零">濾波</span><input type="range" data-s="tone" min="-1" max="1" step="0.02" aria-label="第 ${n} 軌濾波" title="往左濾掉高音，往右濾掉低音，雙擊歸零"></div></div>`;
+  $('#tracks').append(el);
+  el.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    const a=b.dataset.a;
+    if(b.classList.contains('rec'))toggleRec(t);
+    else if(a==='home'){t.rate=homeRate(t.id);shape(t)}
+    else if(a==='rev'){t.rev=!t.rev;shape(t)}
+    else if(a==='mute'||a==='solo'){t[a]=!t[a];save(t);mix()}
+    else if(a==='clear')clearTrack(t);
+    else if(a==='load'){fileFor=t;$('#file').value='';$('#file').click()}
+  };
+  el.querySelector('[data-s=rate]').oninput=e=>{t.rate=Math.pow(2,+e.target.value);shape(t)};
+  for(const k of['vol','tone'])el.querySelector(`[data-s=${k}]`).oninput=e=>{t[k]=+e.target.value;save(t);mix()};
+  el.querySelector('[data-s=tone]').ondblclick=()=>{t.tone=0;save(t);mix()};
+  el.onpointerenter=()=>pick(t.id);
+  dropZone(el,()=>t);
+});
+function pick(i){if(sel===i)return;sel=i;dirty=true;tracks.forEach(t=>t.el.classList.toggle('sel',t.id===i))}
+function render(t){
+  const el=t.el,q=s=>el.querySelector(s),mine=!!(rec&&rec.id===t.id),has=!!t.data;
+  el.classList.toggle('recording',mine&&rec.on);el.classList.toggle('armed',mine&&!rec.on);
+  const lab=mine?(rec.on?'停止':'預備'):has?'重錄':'錄音';q('.rec span').textContent=lab;q('.rec').setAttribute('aria-label',`第 ${t.id+1} 軌${lab}`);
+  for(const a of['mute','solo','rev'])q(`[data-a=${a}]`).setAttribute('aria-pressed',t[a]);
+  q('[data-a=clear]').disabled=!has||mine;q('[data-a=load]').disabled=mine;
+  const txt=`${t.rate.toFixed(2)}×　${(SEC/t.rate).toFixed(1)} 秒/圈`,s=q('[data-s=rate]');
+  if(Math.abs(s.value-Math.log2(t.rate))>.0006)s.value=Math.log2(t.rate);
+  s.setAttribute('aria-valuetext',txt);q('.speed .num').textContent=txt;
+  q('[data-a=home]').disabled=Math.abs(t.rate-homeRate(t.id))<1e-9;
+  q('[data-s=vol]').value=t.vol;q('[data-s=tone]').value=t.tone;dirty=true;
+}
+
+/* ---------- 同心圓 ----------
+   第 n 軌的波形畫在半徑 n×W 的圓上，圓周比就是 1:2:3:4:5:6。
+   圓盤順時針轉，正上方的指針讀取聲音；預設速度下，六圈在指針下移動的線速度相同。 */
+const cv=$('#dial'),g=cv.getContext('2d'),TAU=Math.PI*2;
+let size=0,W=0,dpr=1;
+new ResizeObserver(()=>{size=cv.clientWidth;dpr=devicePixelRatio||1;cv.width=cv.height=Math.round(size*dpr);W=(size/2-12)/6.5;tracks.forEach(t=>t.path=null);if(rec)rec.path=null;dirty=true}).observe(cv);
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const blend=(a,b,k)=>{const x=rgb(a),y=rgb(b);return`rgb(${x.map((v,i)=>Math.round(v*k+y[i]*(1-k)))})`};
+function wavePath(p,R){
+  const o=new Path2D(),h=i=>Math.max(.012,Math.min(1,Math.pow(p[i%BINS],.7))*.43)*W;
+  for(const s of[1,-1]){
+    for(let i=0;i<=BINS;i++){const a=-i/BINS*TAU-Math.PI/2,r=R+s*h(i);o[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
+    o.closePath();
+  }
+  return o;
+}
+function drawDial(){
+  if(!size)return;
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,size,size);g.translate(size/2,size/2);
+  const div=ui.bpm?ui.bpm/10:SEC;
+  for(let i=5;i>=0;i--){
+    const t=tracks[i],R=(i+1)*W,out=R+W/2,inn=i?R-W/2:0,mine=rec&&rec.id===i,cut=mine&&rec.on&&rec.at>=0,on=audible(t);
+    const wave=cut?'#d81e1e':t.w;
+    g.beginPath();g.arc(0,0,out-1,0,TAU);
+    g.fillStyle=cut?'#f6cfcb':!t.data?blend(t.c,'#dfe3e8',.3):on?t.c:blend(t.c,'#dfe3e8',.45);g.fill();
+    if(sel===i||mine){g.lineWidth=2;g.strokeStyle=mine?'#d81e1e':'#14171c';g.stroke()}
+    g.save();g.rotate((cut?rec.at:phases[i])*TAU);
+    const tick=cut||!t.data?'#14171c':wave;
+    for(let k=0;k<div;k++){                 // 刻度：素材裡的秒或拍；最長的一條是素材開頭
+      const a=-k/div*TAU-Math.PI/2,c=Math.cos(a),s=Math.sin(a);
+      g.globalAlpha=k===0?.75:ui.bpm&&k%4===0?.4:.16;g.lineWidth=k===0?2:1;g.strokeStyle=tick;
+      g.beginPath();g.moveTo(c*Math.max(inn,W*.35),s*Math.max(inn,W*.35));g.lineTo(c*(out-1),s*(out-1));g.stroke();
+    }
+    g.globalAlpha=on||cut?1:.35;g.fillStyle=wave;
+    if(cut)g.fill(rec.path||(rec.path=wavePath(rec.peaks,R)),'evenodd');
+    else if(t.data)g.fill(t.path||(t.path=wavePath(t.peaks,R)),'evenodd');
+    g.restore();g.globalAlpha=1;
+    if(i){g.beginPath();g.arc(0,0,inn,0,TAU);g.fillStyle='#dfe3e8';g.fill()}
+  }
+  const top=-6.5*W;                         // 指針
+  g.lineCap='round';g.lineWidth=5;g.strokeStyle='#dfe3e8';g.beginPath();g.moveTo(0,0);g.lineTo(0,top-2);g.stroke();
+  g.lineWidth=2;g.strokeStyle='#14171c';g.beginPath();g.moveTo(0,0);g.lineTo(0,top-2);g.stroke();
+  g.fillStyle='#14171c';g.beginPath();g.moveTo(-6,top-11);g.lineTo(6,top-11);g.lineTo(0,top-1);g.fill();
+  g.beginPath();g.arc(0,0,4,0,TAU);g.fill();
+  const f=Math.max(11,Math.min(15,W*.3));g.font=`600 ${f}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  tracks.forEach((t,i)=>{const y=(i+1)*W;g.fillStyle=t.c;g.beginPath();g.arc(0,y,f*.85,0,TAU);g.fill();g.lineWidth=1.5;g.strokeStyle=t.w;g.stroke();g.fillStyle=t.w;g.fillText(i+1,0,y+.5)});
+}
+function ringAt(e){
+  const b=cv.getBoundingClientRect(),r=Math.hypot(e.clientX-b.left-size/2,e.clientY-b.top-size/2)/W;
+  return r>6.5?null:tracks[Math.max(0,Math.round(r)-1)];
+}
+/* 抓住圓圈轉動。每根手指各抓一圈；輕點只選取，不影響播放。 */
+const grabs=new Map();
+const live=()=>!!node&&ctx.state==='running';
+const polar=e=>{const b=cv.getBoundingClientRect(),x=e.clientX-b.left-size/2,y=e.clientY-b.top-size/2;return{a:Math.atan2(y,x),r:Math.hypot(x,y)}};
+function startGrab(h){
+  if(h.on||rec&&rec.id===h.t.id)return;
+  h.on=true;h.live=live();if(h.live)send({t:'grab',id:h.t.id});cv.style.cursor='grabbing';
+}
+cv.onpointerdown=e=>{
+  if(e.button)return;
+  const t=ringAt(e);if(!t||[...grabs.values()].some(h=>h.t===t))return;
+  e.preventDefault();cv.setPointerCapture(e.pointerId);pick(t.id);
+  const h={t,a:polar(e).a,x:e.clientX,y:e.clientY,on:false};
+  h.timer=setTimeout(()=>startGrab(h),160);grabs.set(e.pointerId,h);
+};
+cv.onpointermove=e=>{
+  const h=grabs.get(e.pointerId);
+  if(!h){const t=ringAt(e);cv.style.cursor=t?'grab':'';if(t&&!grabs.size)pick(t.id);return}
+  if(!h.on){if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<5)return;startGrab(h);if(!h.on)return}
+  const p=polar(e);let d=p.a-h.a;h.a=p.a;
+  if(p.r<8)return;                          // 太靠近圓心時角度不可靠
+  d=(d-TAU*Math.round(d/TAU))/TAU;
+  if(h.live)send({t:'drag',id:h.t.id,d});
+  else{phases[h.t.id]=((phases[h.t.id]+d)%1+1)%1;dirty=true}
+};
+function endGrab(e){
+  const h=grabs.get(e.pointerId);if(!h)return;
+  grabs.delete(e.pointerId);clearTimeout(h.timer);cv.style.cursor=grabs.size?'grabbing':'grab';
+  const t=h.t;
+  if(!h.on){if(e.type==='pointerup')t.el.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+  if(h.live)send({t:'drop',id:t.id});
+  else{t.off=phases[t.id];save(t);renderZero();send({t:'off',id:t.id,off:t.off});if(!grabs.size)wake()}   // 瀏覽器要在手勢結束時才准許啟動聲音
+}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=endGrab;
+function renderZero(){$('#zero').disabled=tracks.every(t=>Math.min(t.off,1-t.off)<1e-4)}
+$('#zero').onclick=()=>{
+  send({t:'zero'});tracks.forEach(t=>{t.off=0;save(t);if(!live())phases[t.id]=0});
+  dirty=true;renderZero();say('每一圈都回到原本的位置了。');
+};
+dropZone(cv,ringAt);
+
+function meter(l){const m=$('#meter');m.firstChild.style.transform=`scaleX(${l<1e-4?0:Math.max(0,Math.min(1,1+20*Math.log10(l)/60))})`;m.classList.toggle('hot',l>.98)}
+let label='';
+(function frame(){
+  const N=ctx?ctx.sampleRate*SEC:1,l=running||rec?'停止':'播放';if(l!==label)$('#play').textContent=label=l;
+  const c=(running&&clock<0?'預備':((Math.max(0,clock)/N%1)*SEC).toFixed(1))+' ',n=$('#clock').firstChild;if(n.data!==c)n.data=c;
+  if(dirty){dirty=false;drawDial()}
+  requestAnimationFrame(frame);
+})();
+function renderUI(){
+  document.querySelectorAll('#metro button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.b===ui.bpm));
+  $('#countin').setAttribute('aria-pressed',ui.countin);
+  $('#master').value=ui.master;$('#ingain').value=ui.ingain;$('#lat').value=ui.lat;
+  $('#ingainv').textContent=ui.ingain.toFixed(1)+'×';$('#latv').textContent=(ui.lat>0?'+':'')+ui.lat+' ms';saveUI();
+}
+$('#play').onclick=togglePlay;
+$('#metro').onclick=e=>{if(e.target.dataset.b==null)return;ui.bpm=+e.target.dataset.b;send({t:'tempo',bpm:ui.bpm});renderUI();dirty=true};
+$('#countin').onclick=()=>{ui.countin=!ui.countin;renderUI()};
+$('#master').oninput=e=>{ui.master=+e.target.value;if(masterNode)masterNode.gain.setTargetAtTime(ui.master,ctx.currentTime,.01);renderUI()};
+$('#ingain').oninput=e=>{ui.ingain=+e.target.value;if(inGain)inGain.gain.setTargetAtTime(ui.ingain,ctx.currentTime,.01);renderUI()};
+$('#lat').oninput=e=>{ui.lat=+e.target.value;renderUI()};
+$('#mic').onclick=async()=>{if(await openMic())say('麥克風已啟用。發出聲音確認輸入音量，再按任一軌的錄音。')};
+$('#dev').onchange=e=>openMic(e.target.value);
+$('#file').onchange=e=>fileFor&&importFile(fileFor,e.target.files[0]);
+$('#export').onclick=exportMix;
+$('#undo').onclick=()=>{
+  if(!undo||(rec&&rec.id===undo.id))return;const o=undo,t=tracks[o.id];keepUndo(t);
+  setData(t,o.data,o.sr);pushTrack(t);say(`第 ${t.id+1} 軌已復原。再按一次可切換回來。`);
+};
+document.addEventListener('click',e=>{if(e.detail>0){const b=e.target.closest('button');if(b)b.blur()}});
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){if(e.target.tagName==='BUTTON')return;e.preventDefault();togglePlay();return}
+  const m=/^(?:Digit|Numpad)([1-6])$/.exec(e.code);if(!m)return;
+  const t=tracks[m[1]-1];if(e.shiftKey)toggleRec(t);else{t.mute=!t.mute;save(t);mix()}
+});
+renderUI();tracks.forEach(render);load();
+</script>
+</body>
+</html>
