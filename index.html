@@ -3,24 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{if(JSON.parse(localStorage.getItem('looper-ui')).theme==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
 <title>Mandala Loop Sampler</title>
 <style>
 :root{
   color-scheme:light;
-  --bg:#dfe3e8; --panel:#f3f5f7; --ink:#14171c; --soft:#4d5561; --line:#b4bbc5; --empty:#cdd3db; --rec:#d81e1e;
+  --bg:#dfe3e8; --panel:#f3f5f7; --ink:#14171c; --soft:#4d5561; --line:#b4bbc5; --empty:#cdd3db; --rec:#d81e1e; --sel:#cfd6df; --err:#ab1212; --focus:#1d63d8;
   font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
   font-size:14px; line-height:1.4; color:var(--ink); background:var(--bg);
 }
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0c1118; --panel:#18202b; --ink:#e9edf2; --soft:#9aa6b5; --line:#354252; --empty:#232d3a; --rec:#d92b2b; --sel:#1a2430; --err:#ff8a80; --focus:#6ea8ff;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;padding:18px 16px 28px}
+html{overflow-x:hidden;overflow-y:auto}
+body{margin:0;padding:18px 16px 28px;min-height:100vh;overflow:clip}
+header,.input,#msg,#tracks,footer{position:relative;z-index:1}
+.dial canvas#lace{position:absolute;z-index:-1;left:-75%;top:0;margin-top:-75%;width:250%;clip-path:none;pointer-events:none}
 main{max-width:1360px;margin:0 auto}
 button,select{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:4px;height:30px;padding:0 10px;white-space:nowrap}
 button:hover:not(:disabled){border-color:var(--ink)}
 button:disabled{opacity:.45;cursor:default}
-button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
-:focus-visible{outline:3px solid #1d63d8;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 input[type=range]{accent-color:var(--ink);min-width:0;width:100%;margin:0;height:22px}
 .num{font-variant-numeric:tabular-nums}
 .seg{display:inline-flex}
@@ -31,19 +39,19 @@ input[type=range]{accent-color:var(--ink);min-width:0;width:100%;margin:0;height
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin-bottom:12px}
 h1{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;margin:0}
 h1 span{display:block;font-size:15px;font-weight:400;letter-spacing:0;margin-top:5px;color:var(--soft)}
-#play{height:46px;min-width:112px;font-size:17px;font-weight:600;background:var(--ink);border-color:var(--ink);color:#fff}
+#play{height:46px;min-width:112px;font-size:17px;font-weight:600;background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #clock{font-size:28px;font-weight:600;min-width:4.2em}
 #clock small{font-size:14px;font-weight:400;color:var(--soft)}
 .field{display:flex;align-items:center;gap:8px;color:var(--soft)}
 .field>span:first-child{white-space:nowrap}
-.field button{color:var(--ink)} .field button[aria-pressed=true]{color:#fff}
+.field button{color:var(--ink)} .field button[aria-pressed=true]{color:var(--bg)}
 .input{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:12px}
 select{height:30px;max-width:220px;border:1px solid var(--line);border-radius:4px;background:var(--panel);padding:0 6px}
 .meter{width:130px;height:10px;background:var(--empty);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}
 .meter.hot i{background:var(--rec)}
 #msg{min-height:20px;margin:0 0 10px;font-weight:500}
-#msg.err{color:#ab1212}
+#msg.err{color:var(--err)}
 
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:28px;align-items:start}
 .dial{position:sticky;top:12px;width:100%;max-width:max(420px,calc(100vh - 222px));margin:0 auto}
@@ -52,7 +60,7 @@ select{height:30px;max-width:220px;border:1px solid var(--line);border-radius:4p
 .dial canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;clip-path:circle(50%);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .track{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:8px;border-radius:6px;scroll-margin:12px}
 .track+.track{margin-top:2px}
-.track.sel{background:#cfd6df}
+.track.sel{background:var(--sel)}
 .rec{height:auto;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:600}
 .rec b{width:30px;height:30px;border-radius:50%;background:var(--c);color:var(--w);font-size:16px;line-height:30px}
 .rec span{font-size:12px;display:flex;align-items:center;gap:4px}
@@ -66,7 +74,7 @@ select{height:30px;max-width:220px;border:1px solid var(--line);border-radius:4p
 .ctl{display:grid;gap:5px;min-width:0}
 .s.fx{grid-template-columns:3.1em minmax(0,1fr) auto}
 .s.fx button{height:24px;padding:0 7px;font-size:12px;color:var(--ink)}
-.s.fx button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.s.fx button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .s.more{grid-template-columns:auto minmax(0,1fr) 4.6em;padding:6px 0 2px;border-top:1px solid var(--line)}
 .s.more .num{color:var(--ink);text-align:right}
 .r{display:flex;gap:6px}
@@ -74,7 +82,7 @@ select{height:30px;max-width:220px;border:1px solid var(--line);border-radius:4p
 .s{display:grid;grid-template-columns:3.1em minmax(0,1fr) 3.1em minmax(0,1fr);gap:8px;align-items:center;color:var(--soft)}
 .s.speed{grid-template-columns:3.1em minmax(0,1fr) 11em auto}
 .s.speed button{height:24px;padding:0 7px;font-size:12px;color:var(--ink)}
-.s.speed button[aria-pressed=true]{color:#fff}
+.s.speed button[aria-pressed=true]{color:var(--bg)}
 .s.speed .num{color:var(--ink)}
 
 footer{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:16px;color:var(--soft)}
@@ -82,7 +90,7 @@ footer div{display:flex;gap:8px;flex-wrap:wrap;align-items:center} footer button
 kbd{font:inherit;color:var(--ink);font-weight:600}
 @media (max-width:1000px){
   .stage{grid-template-columns:minmax(0,1fr);gap:14px}
-  .dial{position:static;max-width:min(100%,640px)}
+  .dial{position:relative;max-width:min(100%,640px)}
   .track{padding:8px 0;margin-bottom:8px}
   .track.sel{padding:8px;margin-inline:-8px}
   .bar{padding-inline:0}
@@ -99,6 +107,7 @@ kbd{font:inherit;color:var(--ink);font-weight:600}
   <button id="play">播放</button>
   <div id="clock" class="num" title="第 1 軌預設速度的時間">0.0 <small>/ 6 秒</small></div>
   <button id="countin" title="從停止狀態開始錄音時，先數 4 拍">預備拍</button>
+  <button id="theme"></button>
   <label class="field"><span>總音量</span><input type="range" id="master" min="0" max="1" step="0.01" style="width:110px"></label>
 </header>
 <section class="input" aria-label="輸入設定">
@@ -110,7 +119,7 @@ kbd{font:inherit;color:var(--ink);font-weight:600}
 </section>
 <p id="msg" role="status">越外圈，時間越慢。錄音時請戴耳機，喇叭的聲音才不會被錄進去。</p>
 <div class="stage">
-  <div class="dial"><canvas id="dial" role="img" aria-label="六層同心圓，由內到外是第 1 到第 6 軌，正上方的指針是目前播放位置，拖曳可轉動"></canvas>
+  <div class="dial"><canvas id="lace" aria-hidden="true"></canvas><canvas id="dial" role="img" aria-label="六層同心圓，由內到外是第 1 到第 6 軌，正上方的指針是目前播放位置，拖曳可轉動"></canvas>
     <p><span>抓住任一圈轉動，改變播放位置</span><button id="zero" disabled title="取消手動轉動的位移，各圈重新對齊">位置歸零</button></p></div>
   <section id="tracks" aria-label="音軌">
     <div class="bar"><button id="lock" title="鎖定時，調整任一軌速度，其他軌會等比跟著變"></button><button id="homeall" title="六軌都回到依圓周長度計算的速度">速度全部還原</button></div>
@@ -333,7 +342,7 @@ const tracks=LAYERS.map(([c,w],id)=>({id,c,w,data:null,sr:0,peaks:null,vol:.8,to
 const KEEP=['data','sr','vol','tone','rate','rev','off','mute','solo','pitch','fine','orig','drive','chor','phas','mrate','spin','sweep','echo','etime','efb','verb','decay'];
 const FX=['vol','tone','drive','chor','phas','mrate','spin','sweep','echo','verb','etime','efb','decay'];     // 走效果鏈的滑桿
 const pitOf=t=>2**((t.pitch+t.fine/100)/12);
-const ui={lock:true,pre:false,master:.8,ingain:1,lat:0};
+const ui={theme:'light',lock:true,pre:false,master:.8,ingain:1,lat:0};
 try{const o=JSON.parse(localStorage.getItem('looper-ui')||'{}');for(const k in ui)if(k in o)ui[k]=o[k]}catch{}
 let ctx,node,nodes=[],masterNode,inGain,stream,micSrc,boot,clock=0,running=false,rec=null,undo=null,phases=Array(6).fill(0),dirty=true,sel=-1;
 const send=(m,tr)=>node&&node.port.postMessage(m,tr||[]);
@@ -665,17 +674,20 @@ function wavePath(p,R){
   }
   return o;
 }
+const PAL={                                 // 圓盤背景、線條、錄音中的底色與波形、空軌與沒出聲的軌保留多少原色
+  light:{bg:'#dfe3e8',ink:'#14171c',cut:'#f6cfcb',hot:'#d81e1e',empty:.3,off:.45,lace:'50,92,121'},
+  dark:{bg:'#0c1118',ink:'#e9edf2',cut:'#4b1614',hot:'#ff5a4f',empty:.42,off:.55,wave:'#b4cfe3',lace:'143,176,200'}};       // wave: 暗色畫面裡外三圈的波形，柔和的淺藍
 function drawDial(){
-  if(!size)return;
+  if(!size)return;const P=PAL[ui.theme]||PAL.light;
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,size,size);g.translate(size/2,size/2);
   for(let i=5;i>=0;i--){
     const t=tracks[i],R=(i+1)*W,out=R+W/2,inn=i?R-W/2:0,mine=rec&&rec.id===i,cut=mine&&rec.on&&rec.at>=0,on=audible(t);
-    const wave=cut?'#d81e1e':t.w;
+    const wave=cut?P.hot:i>2&&P.wave||t.w;
     g.beginPath();g.arc(0,0,out-1,0,TAU);
-    g.fillStyle=cut?'#f6cfcb':!t.data?blend(t.c,'#dfe3e8',.3):!on?blend(t.c,'#dfe3e8',.45):t.frz?blend(t.c,'#ffffff',.6):t.c;g.fill();
-    if(sel===i||mine){g.lineWidth=2;g.strokeStyle=mine?'#d81e1e':'#14171c';g.stroke()}
+    g.fillStyle=cut?P.cut:!t.data?blend(t.c,P.bg,P.empty):!on?blend(t.c,P.bg,P.off):t.frz?blend(t.c,'#ffffff',.6):t.c;g.fill();
+    if(sel===i||mine){g.lineWidth=2;g.strokeStyle=mine?P.hot:P.ink;g.stroke()}
     g.save();g.rotate((cut?rec.at:phases[i])*TAU);
-    const tick=cut||!t.data?'#14171c':wave;
+    const tick=cut||!t.data?P.ink:wave;
     for(let k=0;k<SEC;k++){                 // 刻度：素材裡的每一秒；最長的一條是素材開頭
       const a=-k/SEC*TAU-Math.PI/2,c=Math.cos(a),s=Math.sin(a);
       g.globalAlpha=k===0?.75:.16;g.lineWidth=k===0?2:1;g.strokeStyle=tick;
@@ -685,15 +697,55 @@ function drawDial(){
     if(cut)g.fill(rec.path||(rec.path=wavePath(rec.peaks,R)),'evenodd');
     else if(t.data)g.fill(t.path||(t.path=wavePath(t.peaks,R)),'evenodd');
     g.restore();g.globalAlpha=1;
-    if(i){g.beginPath();g.arc(0,0,inn,0,TAU);g.fillStyle='#dfe3e8';g.fill()}
+    if(i){g.beginPath();g.arc(0,0,inn,0,TAU);g.fillStyle=P.bg;g.fill()}
   }
   const top=-6.5*W;                         // 指針
-  g.lineCap='round';g.lineWidth=5;g.strokeStyle='#dfe3e8';g.beginPath();g.moveTo(0,0);g.lineTo(0,top-2);g.stroke();
-  g.lineWidth=2;g.strokeStyle='#14171c';g.beginPath();g.moveTo(0,0);g.lineTo(0,top-2);g.stroke();
-  g.fillStyle='#14171c';g.beginPath();g.moveTo(-6,top-11);g.lineTo(6,top-11);g.lineTo(0,top-1);g.fill();
+  g.lineCap='round';g.lineWidth=5;g.strokeStyle=P.bg;g.beginPath();g.moveTo(0,0);g.lineTo(0,top-2);g.stroke();
+  g.lineWidth=2;g.strokeStyle=P.ink;g.beginPath();g.moveTo(0,0);g.lineTo(0,top-2);g.stroke();
+  g.fillStyle=P.ink;g.beginPath();g.moveTo(-6,top-11);g.lineTo(6,top-11);g.lineTo(0,top-1);g.fill();
   g.beginPath();g.arc(0,0,4,0,TAU);g.fill();
   const f=Math.max(11,Math.min(15,W*.3));g.font=`600 ${f}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
   tracks.forEach((t,i)=>{const y=(i+1)*W;g.fillStyle=t.c;g.beginPath();g.arc(0,y,f*.85,0,TAU);g.fill();g.lineWidth=1.5;g.strokeStyle=t.w;g.stroke();g.fillStyle=t.w;g.fillText(i+1,0,y+.5)});
+}
+/* 背景的曼陀羅：以圓盤為中心（圓盤半徑 = 100）。
+   一層層花瓣從圓盤邊緣冒出來，由花苞慢慢張開，邊轉邊往外推，最後淡去；越外層轉得越慢。 */
+const lace={cv:$('#lace'),s:40.45,pace:0,last:0,seen:true,dirty:true,still:matchMedia('(prefers-reduced-motion:reduce)')};
+const smooth=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+new ResizeObserver(()=>{const w=lace.cv.clientWidth,k=Math.min(devicePixelRatio||1,1800/w);lace.cv.width=lace.cv.height=Math.round(w*k);lace.k=k;lace.dirty=true}).observe(lace.cv);
+new IntersectionObserver(e=>{lace.seen=e[e.length-1].isIntersecting}).observe(lace.cv);
+function drawLace(){
+  const c=lace.cv.getContext('2d'),S=lace.cv.width,u=S/500,Q=1.24,col=(PAL[ui.theme]||PAL.light).lace;
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,S,S);c.setTransform(u,0,0,u,S/2,S/2);c.lineWidth=lace.k/u;
+  const gen=Math.floor(lace.s),frac=lace.s-gen;
+  for(let i=-1;i<5;i++){
+    const p=i+frac,id=gen-i,R=100*Q**p,open=smooth(-1,.8,p);       // p: 這一層往外走了幾格；id: 每一層固定的編號
+    const al=.19*(1-.55*smooth(148,185,R))*(1-smooth(205,250,R));if(al<.004)continue;
+    const kind=id%3,n=[32,24,36][kind],turn=(id%2?1:-1)*1.5*(1-.72**(p+1))+id*.37;
+    const petal=(a,b,w,at)=>{                // 蓮瓣：a 底、b 尖、w 半寬，都以 R 為單位；open 從花苞到盛開
+      a*=R;b=a+(b*R-a)*(.55+.45*open);w*=R*(.18+.82*open);
+      const h=b-a,x=Math.sin(at),y=-Math.cos(at),P=(e,d)=>[x*d-y*e,y*d+x*e],A=P(0,a),B=P(0,b);
+      c.moveTo(...A);c.bezierCurveTo(...P(w*2,a+h*.24),...P(w*.3,a+h*.7),...B);c.bezierCurveTo(...P(-w*.3,a+h*.7),...P(-w*2,a+h*.24),...A);
+    };
+    const dots=[],dot=(d,q,at)=>dots.push([Math.sin(at)*d*R,-Math.cos(at)*d*R,q*R]);
+    c.beginPath();
+    for(let j=0;j<n;j++){
+      const at=turn+j/n*TAU,mid=at+Math.PI/n,w=2.9/n;          // 主瓣之間夾著細瓣，瓣裡再包一層
+      petal(1.018,1.215,w,at);petal(1.035,1.16,w*.6,at);
+      if(kind===1){petal(1.05,1.11,w*.26,at);petal(1.1,1.235,w*.4,mid);dot(1.055,.007,mid)}
+      else if(kind===2){petal(1.12,1.225,w*.42,mid);dot(1.07,.006,at)}
+      else{petal(1.09,1.2,w*.36,mid);dot(1.075,.007,at);dot(1.222,.006,mid)}
+    }
+    for(const q of[1,1.018]){c.moveTo(R*q,0);c.arc(0,0,R*q,0,TAU)}
+    c.strokeStyle=`rgba(${col},${al})`;c.stroke();
+    c.beginPath();for(const[x,y,q]of dots){c.moveTo(x+q,y);c.arc(x,y,q,0,TAU)}
+    c.fillStyle=`rgba(${col},${al*1.2})`;c.fill();
+  }
+}
+function stepLace(now){
+  const dt=now-lace.last;if(dt<30||!lace.seen)return;lace.last=now;      // 每秒約 30 格，捲出畫面就暫停
+  const goal=lace.still.matches?0:running?1:.35,t=Math.min(dt,100)/1000;
+  lace.pace+=(goal-lace.pace)*Math.min(1,t*1.2);lace.s+=lace.pace*t/9;     // 播放時每 9 秒往外推一層，停止時放慢
+  if(lace.pace>.001||lace.dirty){lace.dirty=false;drawLace()}
 }
 function ringAt(e){
   const b=cv.getBoundingClientRect(),r=Math.hypot(e.clientX-b.left-size/2,e.clientY-b.top-size/2)/W;
@@ -742,13 +794,15 @@ dropZone(cv,ringAt);
 
 function meter(l){const m=$('#meter');m.firstChild.style.transform=`scaleX(${l<1e-4?0:Math.max(0,Math.min(1,1+20*Math.log10(l)/60))})`;m.classList.toggle('hot',l>.98)}
 let label='';
-(function frame(){
+(function frame(now=0){
+  stepLace(now);
   const N=ctx?ctx.sampleRate*SEC:1,l=running||rec?'停止':'播放';if(l!==label)$('#play').textContent=label=l;
   const c=(running&&clock<0?'預備':((Math.max(0,clock)/N%1)*SEC).toFixed(1))+' ',n=$('#clock').firstChild;if(n.data!==c)n.data=c;
   if(dirty){dirty=false;drawDial()}
   requestAnimationFrame(frame);
 })();
 function renderUI(){
+  document.documentElement.dataset.theme=ui.theme;$('#theme').textContent=ui.theme==='dark'?'亮色':'暗色';$('#theme').title=ui.theme==='dark'?'切換成亮色畫面':'切換成暗色畫面';
   $('#countin').setAttribute('aria-pressed',ui.pre);
   $('#lock').setAttribute('aria-pressed',ui.lock);$('#lock').textContent=ui.lock?'速度比例：已鎖定':'速度比例：未鎖定';
   $('#master').value=ui.master;$('#ingain').value=ui.ingain;$('#lat').value=ui.lat;
@@ -756,6 +810,7 @@ function renderUI(){
 }
 $('#play').onclick=togglePlay;
 $('#countin').onclick=()=>{ui.pre=!ui.pre;renderUI()};
+$('#theme').onclick=()=>{ui.theme=ui.theme==='dark'?'light':'dark';renderUI();dirty=lace.dirty=true};
 $('#lock').onclick=()=>{ui.lock=!ui.lock;renderUI();say(ui.lock?'已鎖定速度比例，調整一軌，其他軌會等比跟著變。':'已取消鎖定，每一軌的速度各自獨立。')};
 $('#homeall').onclick=()=>{tracks.forEach(t=>{t.rate=homeRate(t.id)});tracks.forEach(shape)};
 $('#master').oninput=e=>{ui.master=+e.target.value;if(masterNode)masterNode.gain.setTargetAtTime(ui.master,ctx.currentTime,.01);renderUI()};
