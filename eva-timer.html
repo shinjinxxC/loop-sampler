@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>活動限界倒數計時器</title>
-<meta name="claude:search" content="A full-screen countdown timer in the style of the Evangelion battery readout: huge orange seven-segment digits on black, heavy condensed Mincho lettering, a honeycomb gauge that drains, and a red hexagon alarm at zero. Set hours, minutes and seconds or pick a preset, change the heading, then start, pause, add a minute or go full screen. Also: EVA timer, NERV style clock, 倒數計時器, 新世紀福音戰士.">
+<meta name="claude:search" content="A full-screen countdown timer in the style of the Evangelion battery readout: huge orange seven-segment digits on black, heavy condensed Mincho lettering, a honeycomb gauge that drains, and a red hexagon alarm at zero. Set hours, minutes and seconds or pick a preset, change the heading, then start, pause, add a minute or go full screen. A second mode counts up from zero on an orange honeycomb standby screen marked 待機. Also: stopwatch, 正計時, EVA timer, NERV style clock, 倒數計時器, 新世紀福音戰士.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@900&family=Noto+Serif+TC:wght@900&family=Oswald:wght@500;600&display=swap">
 <style>
@@ -41,10 +41,10 @@ h1 span{display:inline-block;transform-origin:0 50%}
 .seg{fill:var(--off)}.seg.on{fill:var(--on)}
 .g text{fill:var(--on);font:600 17px var(--nar);text-anchor:middle}
 @container (max-aspect-ratio:1.25/1){
-  .row{flex-direction:column;align-items:center;width:100cqw}
-  .row .c{display:none}
-  .g text{font-size:27px}
-  .row .g{flex:none;width:min(100cqw,33.3cqh*1.02)}
+  .read .row{flex-direction:column;align-items:center;width:100cqw}
+  .read .c{display:none}
+  .read .g text{font-size:27px}
+  .read .g{flex:none;width:min(100cqw,33.3cqh*1.02)}
 }
 .gauge{flex:none;display:flex;align-items:center;gap:clamp(10px,2vw,32px)}
 .gauge svg{flex:1;display:block;max-height:12vh}
@@ -64,9 +64,25 @@ h1 span{display:inline-block;transform-origin:0 50%}
 @keyframes pop{from{opacity:0}}
 @keyframes beat{50%{opacity:.45}}
 
+/* count up: the same honeycomb layout in orange */
+#up{position:absolute;inset:0;overflow:hidden;background:var(--bg);container-type:size;display:grid;align-items:center}
+#hive{position:absolute;inset:0}
+#hive svg{width:100%;height:100%}
+#hive polygon{fill:var(--on);stroke:var(--bg);stroke-width:5}
+#hive text{fill:var(--bg);font:900 26px var(--min);text-anchor:middle}
+#hive g{animation:pop .25s both}
+.band{position:relative;background:var(--bg);border:solid var(--on);border-width:clamp(4px,1cqh,10px) 0;padding:1cqh 16px 2cqh;display:grid;justify-items:center}
+.band h2{margin:0;font:900 min(38cqw,36cqh)/1.15 var(--min);white-space:nowrap;transform:scaleX(.9)}
+.band .row{width:min(100%,24cqh*3.4)}
+.up header,.up .read,.up .gauge{visibility:hidden}
+.up #setup,.up .name,.up #plus{display:none}
+
 /* controls */
 footer{flex:none;background:#160a04;border-top:2px solid var(--line);padding:12px clamp(16px,3vw,64px);
   display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:space-between}
+.view{display:flex;flex:none}
+.view .k+.k{border-left:0}
+.view .k[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#120500}
 fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;flex:1 1 440px}
 fieldset:disabled{opacity:.4}
 .hms{display:flex;align-items:center;gap:6px}
@@ -83,7 +99,7 @@ button.k:disabled{cursor:not-allowed}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .name{display:flex;align-items:center;gap:8px;flex:0 1 250px}
 .name label{flex:none}.name input{width:100%;font-size:16px}
-@media(max-width:600px){footer{gap:10px}.act{width:100%}.act .k{flex:1 1 28%}.name{flex:1 1 100%}.pre{width:100%}.pre .k{flex:1;padding:0 4px}}
+@media(max-width:600px){footer{gap:10px}.act{width:100%}.act .k{flex:1 1 28%}.name{flex:1 1 100%}.pre,.view{width:100%}.view .k{flex:1}.pre .k{flex:1;padding:0 4px}}
 @media(max-height:480px){footer{padding-block:6px}body:not(.fs) .name{display:none}}
 
 /* full screen: the readout takes everything, controls float in on movement */
@@ -105,10 +121,15 @@ button.k:disabled{cursor:not-allowed}
   </header>
   <div class="read"><div class="row" id="row" role="timer"></div></div>
   <div class="gauge"><svg id="gauge" aria-hidden="true"></svg><output id="pct">100%</output></div>
+  <section id="up" hidden><div id="hive" aria-hidden="true"></div>
+    <div class="band"><h2>待機</h2><div class="row" id="uprow" role="timer"></div></div></section>
   <button id="end" hidden aria-label="時間到，按一下解除警報"></button>
 </main>
 <div class="tape"></div>
 <footer>
+  <div class="view" id="view" role="group" aria-label="計時方式">
+    <button class="k" data-v="down" title="U">倒數</button><button class="k" data-v="up" title="U">正計時</button>
+  </div>
   <fieldset id="setup">
     <div class="hms">
       <input id="h" type="number" inputmode="numeric" min="0" max="99"><label for="h">時</label>
@@ -132,11 +153,13 @@ const $=i=>document.getElementById(i), B=document.body, KEY='eva-timer', MAX=359
 const pad=n=>String(n).padStart(2,'0');
 
 /* ---- state: set = chosen seconds, span = ms that count as 100%, left = ms when not running, end = deadline ---- */
-let st={set:300,span:300000,left:300000,end:0,mode:'stop',label:LABEL,sound:true};
+let st={set:300,span:300000,left:300000,end:0,mode:'stop',label:LABEL,sound:true,
+  view:'down',upBase:0,upStart:0}; // count up: banked ms, and the start time while running (0 = paused)
 const load=()=>{let d=window.claude?.hot?.data;
   if(!d)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
   if(d&&typeof d.set==='number')st={...st,...d}};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const upMs=()=>Math.min(MAX*1000+990,st.upBase+(st.upStart?Math.max(0,Date.now()-st.upStart):0));
 const left=()=>st.mode==='run'?Math.max(0,st.end-Date.now()):st.left;
 
 /* ---- build digits and gauge ---- */
@@ -146,8 +169,9 @@ const MAP=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg'
 const digit=x=>`<g transform="translate(${x})">${P.map(p=>`<polygon class="seg" points="${p}"/>`).join('')}</g>`;
 const group=`<svg class="g" viewBox="0 0 230 226" aria-hidden="true">${digit(10)}${digit(120)}<text x="115" y="218"></text></svg>`;
 const colon='<svg class="c" viewBox="0 0 40 226" aria-hidden="true"><rect class="seg on" x="9" y="52" width="22" height="22"/><rect class="seg on" x="9" y="118" width="22" height="22"/></svg>';
-$('row').innerHTML=[group,group,group].join(colon);
-const digits=[...document.querySelectorAll('.g g')].map(g=>[...g.children]), units=[...document.querySelectorAll('.g text')];
+const readout=id=>{const e=$(id);e.innerHTML=[group,group,group].join(colon);
+  return{id,e,digits:[...e.querySelectorAll('g')].map(g=>[...g.children]),units:[...e.querySelectorAll('text')]}};
+const downRow=readout('row'), upRow=readout('uprow');
 const N=48;
 { const r=20,w=r*1.5,hh=r*.866; let o='';
   for(let i=0;i<N;i++){const cx=r+i*w,cy=hh+(i%2)*hh;
@@ -160,11 +184,21 @@ $('pre').innerHTML=PRE.map(p=>`<button class="k" data-m="${p}">${p} 分</button>
 /* ---- drawing ---- */
 const seen={};
 const once=(k,v,f)=>{if(seen[k]!==v){seen[k]=v;f(v)}};
-function draw(){
-  const ms=left(), sec=Math.floor(ms/1000), hrs=sec>=3600;
+const clock=sec=>(sec>=3600?Math.floor(sec/3600)+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
+function show({id,digits,units},ms){
+  const sec=Math.floor(ms/1000), hrs=sec>=3600;
   const parts=hrs?[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60]:[Math.floor(sec/60),sec%60,Math.floor(ms/10)%100];
-  once('unit',hrs,()=>(hrs?['時 HOUR','分 MIN','秒 SEC']:['分 MIN','秒 SEC','1/100 秒']).forEach((t,i)=>units[i].textContent=t));
-  [...parts.map(pad).join('')].forEach((c,i)=>once('d'+i,c,()=>digits[i].forEach((p,k)=>p.classList.toggle('on',MAP[c][k]))));
+  once(id+'unit',hrs,()=>(hrs?['時 HOUR','分 MIN','秒 SEC']:['分 MIN','秒 SEC','1/100 秒']).forEach((t,i)=>units[i].textContent=t));
+  [...parts.map(pad).join('')].forEach((c,i)=>once(id+i,c,()=>digits[i].forEach((p,k)=>p.classList.toggle('on',MAP[c][k]))));
+}
+function draw(){
+  if(st.view==='up'){
+    const ms=upMs(),sec=Math.floor(ms/1000);show(upRow,ms);
+    once('look','up',()=>B.classList.remove('caution','limit'));
+    once('sec','up'+sec+st.upStart,()=>{$('uprow').setAttribute('aria-label','已經過 '+clock(sec));
+      document.title=st.upStart?'待機 '+clock(sec):'活動限界倒數計時器'});
+    return}
+  const ms=left(),sec=Math.floor(ms/1000);show(downRow,ms);
   const f=st.span?Math.min(1,ms/st.span):0;
   once('cells',Math.ceil(f*N),n=>cells.forEach((c,i)=>c.classList.toggle('on',i<n)));
   once('pct',Math.ceil(f*100),n=>$('pct').textContent=n+'%');
@@ -175,29 +209,36 @@ function draw(){
     for(const l of $('lamps').children)l.classList.toggle('lit',l.dataset.s===look||(l.dataset.s===st.mode));
   });
   once('sec',sec+st.mode,()=>{
-    const t=(sec>=3600?Math.floor(sec/3600)+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
+    const t=clock(sec);
     $('row').setAttribute('aria-label','剩餘 '+t);
     document.title=st.mode==='stop'?'活動限界倒數計時器':st.mode==='limit'?'時間到':t;
   });
 }
 function ui(){
+  const up=st.view==='up';B.classList.toggle('up',up);
+  for(const b of $('view').children)b.setAttribute('aria-pressed',b.dataset.v===st.view);
   $('setup').disabled=st.mode==='run';
   $('go').textContent={run:'暫停',limit:'解除警報',stop:st.left<st.span?'繼續':'開始'}[st.mode];
-  $('go').disabled=st.mode==='stop'&&st.left<=0;
+  $('go').disabled=!up&&st.mode==='stop'&&st.left<=0;
+  if(up)$('go').textContent=st.upStart?'暫停':st.upBase?'繼續':'開始';
   $('snd').textContent='聲音 '+(st.sound?'開':'關');$('snd').setAttribute('aria-pressed',st.sound);
   const was=$('end').hidden;$('end').hidden=st.mode!=='limit';
   if(was&&st.mode==='limit')hexes();
+  const wasUp=$('up').hidden;$('up').hidden=!up;if(wasUp&&up)hive();
   draw();
 }
 const fields=()=>{$('h').value=Math.floor(st.set/3600);$('m').value=Math.floor(st.set/60)%60;$('s').value=st.set%60};
 function fit(){const e=$('cap');e.textContent=st.label.trim()||LABEL;
   e.style.transform=`scaleX(${Math.min(.82,e.closest('.cap').clientWidth/e.offsetWidth)})`}
-function hexes(){
+function comb(word){
   const W=$('main').clientWidth,H=$('main').clientHeight,r=Math.max(44,Math.min(W,H)/9),w=r*1.5,h=r*1.732;let o='';
   for(let i=0;i*w<W+r;i++)for(let j=0;j*h<H+h;j++){
     const x=i*w,y=j*h+(i%2)*h/2,d=Math.hypot(x-W/2,y-H/2)/Math.hypot(W,H);
-    o+=`<g style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/><text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">警告</text></g>`}
-  $('end').innerHTML=`<svg aria-hidden="true">${o}</svg><strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
+    o+=`<g style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/><text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">${word}</text></g>`}
+  return `<svg aria-hidden="true">${o}</svg>`}
+const hive=()=>{$('hive').innerHTML=comb('待機')};
+function hexes(){
+  $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
 }
 
 /* ---- sound ---- */
@@ -214,15 +255,21 @@ const hush=()=>{clearInterval(alarm);alarm=0;rings=0};
 /* ---- actions ---- */
 let lock;
 async function awakeLock(){try{
-  if(st.mode==='run'&&!document.hidden){if(!lock||lock.released)lock=await navigator.wakeLock?.request('screen')}
+  if((st.mode==='run'||st.upStart)&&!document.hidden){if(!lock||lock.released)lock=await navigator.wakeLock?.request('screen')}
   else{await lock?.release();lock=null}}catch{}}
 const commit=()=>{save();ui();awakeLock()};
 function rewind(){hush();st.mode='stop';st.span=st.left=st.set*1000;commit()}
 function toggle(){wake();
+  if(st.view==='up'){
+    if(st.upStart){st.upBase=upMs();st.upStart=0}else{st.upStart=Date.now();tone(1200,0,.08)}
+    return commit()}
   if(st.mode==='limit')return rewind();
   if(st.mode==='run'){st.left=left();st.mode='stop'}
   else{if(st.left<=0)return;st.end=Date.now()+st.left;st.mode='run';lastBeep=0;tone(1200,0,.08)}
   commit()}
+const reset=()=>{if(st.view==='down')return rewind();st.upBase=0;if(st.upStart)st.upStart=Date.now();commit()};
+// each clock keeps running while the other one is on screen
+function view(v){if(st.view===v)return;if(st.mode==='limit')rewind();st.view=v;commit();if(v==='down')fit()}
 function setTime(sec,sync=true){st.set=Math.max(0,Math.min(MAX,Math.round(sec)||0));rewind();if(sync)fields()}
 function plus(){
   if(st.mode==='limit')rewind();
@@ -235,7 +282,7 @@ let lastBeep=0;
 function check(){
   if(st.mode!=='run')return;
   const ms=left(),n=Math.ceil(ms/1000);
-  if(ms<=0){st.mode='limit';st.left=0;commit();poke();hush();ring();alarm=setInterval(ring,1000)}
+  if(ms<=0){st.view='down';st.mode='limit';st.left=0;commit();poke();hush();ring();alarm=setInterval(ring,1000)}
   else if(n<=10&&n!==lastBeep){lastBeep=n;tone(n<=3?1500:1000,0,.09)}
 }
 
@@ -251,7 +298,7 @@ async function full(){
 document.addEventListener('fullscreenchange',()=>setFs(!!document.fullscreenElement));
 
 /* ---- wiring ---- */
-$('go').onclick=toggle;$('reset').onclick=rewind;$('plus').onclick=plus;$('snd').onclick=sound;$('full').onclick=full;$('end').onclick=rewind;
+$('go').onclick=toggle;$('reset').onclick=reset;$('view').onclick=e=>{const b=e.target.closest('[data-v]');if(b)view(b.dataset.v)};$('plus').onclick=plus;$('snd').onclick=sound;$('full').onclick=full;$('end').onclick=rewind;
 $('pre').onclick=e=>{const b=e.target.closest('[data-m]');if(b)setTime(b.dataset.m*60)};
 for(const i of['h','m','s']){
   $(i).oninput=()=>setTime((+$('h').value||0)*3600+(+$('m').value||0)*60+(+$('s').value||0),false);
@@ -266,19 +313,19 @@ addEventListener('keydown',e=>{
   if(e.key==='Enter'&&t==='INPUT'){e.target.blur();if(e.target.id!=='label')toggle();return}
   if(t==='INPUT')return;
   if(k===' '){if(t!=='BUTTON'){e.preventDefault();toggle()}}
-  else if(k==='r')rewind();else if(k==='m')sound();else if(k==='f')full();
+  else if(k==='r')reset();else if(k==='m')sound();else if(k==='f')full();else if(k==='u')view(st.view==='up'?'down':'up');
   else if(k==='escape'&&B.classList.contains('fs')&&!document.fullscreenElement)setFs(false);
 });
 document.addEventListener('visibilitychange',()=>{check();awakeLock()});
-const ro=new ResizeObserver(()=>{fit();if(st.mode==='limit')hexes()});ro.observe($('main'));
+const ro=new ResizeObserver(()=>{fit();if(st.mode==='limit')hexes();if(st.view==='up')hive()});ro.observe($('main'));
 document.fonts?.ready.then(fit);
 
 load();
 window.claude?.hot?.snapshot?.(()=>st);
-if(st.mode==='run'&&st.end<=Date.now()){st.mode='limit';st.left=0} // ran out while the page was closed
+if(st.mode==='run'&&st.end<=Date.now()){st.view='down';st.mode='limit';st.left=0} // ran out while the page was closed
 $('label').value=st.label;fields();fit();ui();
 setInterval(check,100); // keeps time in background tabs, where animation frames stop
-const frame=()=>{if(st.mode==='run'){check();draw()}requestAnimationFrame(frame)};frame();
+const frame=()=>{check();if(st.mode==='run'||st.upStart)draw();requestAnimationFrame(frame)};frame();
 }
 </script>
 </body>
