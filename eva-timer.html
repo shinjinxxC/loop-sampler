@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>活動限界倒數計時器</title>
+<meta name="claude:search" content="A full-screen countdown timer in the style of the Evangelion battery readout: huge orange seven-segment digits on black, heavy condensed Mincho lettering, a honeycomb gauge that drains, and a red hexagon alarm at zero. Set hours, minutes and seconds or pick a preset, change the heading, then start, pause, add a minute or go full screen. Also: EVA timer, NERV style clock, 倒數計時器, 新世紀福音戰士.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@900&family=Noto+Serif+TC:wght@900&family=Oswald:wght@500;600&display=swap">
+<style>
+:root{--on:#ff7b0a;--off:#271003;--line:#8a3f04;--bg:#080403;--ok:#46f29b;--red:#ff2410;
+  --min:"Noto Serif JP","Noto Serif TC","Hiragino Mincho ProN","Songti TC",PMingLiU,serif;
+  --nar:Oswald,"Arial Narrow","PingFang TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--on);font:500 16px/1.3 var(--nar);
+  display:flex;flex-direction:column;overflow:hidden;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+body.caution,body.limit{--on:var(--red);--off:#2a0603;--line:#8f1408}
+.tape{flex:none;height:clamp(8px,1.6vh,18px);background:repeating-linear-gradient(-45deg,var(--on) 0 14px,var(--bg) 14px 28px)}
+
+/* readout */
+main{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;gap:clamp(8px,2vh,28px);
+  padding:clamp(10px,2.4vh,36px) clamp(16px,3vw,64px);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='48.5'%3E%3Cpath d='M0 24.25h14l14-24.25h28l14 24.25h14M14 24.25l14 24.25h28l14-24.25' fill='none' stroke='%231d0d05' stroke-width='1.5'/%3E%3C/svg%3E") center}
+header{flex:none;display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(12px,3vw,48px)}
+.cap{flex:1}
+h1{margin:0;font:900 clamp(38px,min(9vw,13vh),150px)/1.12 var(--min);white-space:nowrap}
+h1 span{display:inline-block;transform-origin:0 50%}
+.cap p{margin:0;font-size:clamp(13px,min(2.4vw,3.2vh),34px);line-height:1.2}
+.lamps{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0;padding:0;list-style:none;width:clamp(124px,24vw,400px)}
+.lamps li{border:2px solid var(--line);color:var(--line);padding:.15em .4em;text-align:center;
+  font-size:clamp(13px,min(1.8vw,2.6vh),26px);line-height:1.25}
+.lamps b{display:block;font:900 1.25em/1.2 var(--min)}
+.lamps .lit{background:var(--on);border-color:var(--on);color:#120500}
+.lamps .lit.go{background:var(--ok);border-color:var(--ok)}
+.read{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
+.row{display:flex;width:min(100cqw,100cqh*3.4)}
+.row svg{display:block;height:auto}
+.row .g{flex:230}.row .c{flex:40}
+.seg{fill:var(--off)}.seg.on{fill:var(--on)}
+.g text{fill:var(--on);font:600 17px var(--nar);text-anchor:middle}
+@container (max-aspect-ratio:1.25/1){
+  .row{flex-direction:column;align-items:center;width:100cqw}
+  .row .c{display:none}
+  .g text{font-size:27px}
+  .row .g{flex:none;width:min(100cqw,33.3cqh*1.02)}
+}
+.gauge{flex:none;display:flex;align-items:center;gap:clamp(10px,2vw,32px)}
+.gauge svg{flex:1;display:block;max-height:12vh}
+.gauge output{flex:none;width:3.1em;text-align:right;font-weight:600;font-size:clamp(20px,min(4vw,6vh),64px);line-height:1}
+.hx{fill:var(--off)}.hx.on{fill:var(--on)}
+
+/* zero */
+#end{position:absolute;inset:0;background:#1a0200;display:grid;place-items:center;overflow:hidden;cursor:pointer;border:0;padding:0;width:100%;color:var(--red);font:inherit}
+#end svg{position:absolute;inset:0;width:100%;height:100%}
+#end polygon{fill:var(--red);stroke:#1a0200;stroke-width:5}
+#end text{fill:#1a0200;font:900 26px var(--min);text-anchor:middle}
+#end g{animation:pop .25s both}
+#end strong{position:relative;display:block;background:#0a0100;border:solid var(--red);border-width:clamp(4px,1vh,10px) 0;width:100%;padding:2vh 16px;
+  font:900 clamp(64px,min(21vw,34vh),420px)/1.1 var(--min)}
+#end strong span{display:block;transform:scaleX(.86);white-space:nowrap;animation:beat 1.6s infinite}
+#end small{display:block;font:600 clamp(16px,3vw,44px)/1.2 var(--nar)}
+@keyframes pop{from{opacity:0}}
+@keyframes beat{50%{opacity:.45}}
+
+/* controls */
+footer{flex:none;background:#160a04;border-top:2px solid var(--line);padding:12px clamp(16px,3vw,64px);
+  display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:space-between}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;flex:1 1 440px}
+fieldset:disabled{opacity:.4}
+.hms{display:flex;align-items:center;gap:6px}
+input{font:600 20px var(--nar);color:var(--on);background:#000;border:2px solid var(--line);height:44px;padding:0 8px;border-radius:0}
+.hms input{width:58px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button{display:none}
+.hms label{margin-right:4px}
+.pre,.act{display:flex;flex-wrap:wrap;gap:6px}
+button.k{font:600 16px var(--nar);min-height:44px;min-width:44px;padding:0 12px;color:var(--on);background:none;border:2px solid var(--line);cursor:pointer;touch-action:manipulation}
+button.k:hover:enabled{border-color:var(--on)}
+button.k:disabled{cursor:not-allowed}
+#go{background:var(--on);border-color:var(--on);color:#120500;min-width:108px;font-size:18px}
+#go:disabled{opacity:.4}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.name{display:flex;align-items:center;gap:8px;flex:0 1 250px}
+.name label{flex:none}.name input{width:100%;font-size:16px}
+@media(max-width:600px){footer{gap:10px}.act{width:100%}.act .k{flex:1 1 28%}.name{flex:1 1 100%}.pre{width:100%}.pre .k{flex:1;padding:0 4px}}
+@media(max-height:480px){footer{padding-block:6px}body:not(.fs) .name{display:none}}
+
+/* full screen: the readout takes everything, controls float in on movement */
+.fs footer{position:fixed;inset:auto 0 0;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .25s,visibility .25s}
+.fs:not(.awake) footer:not(:focus-within){opacity:0;visibility:hidden}
+.fs:not(.awake){cursor:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tape"></div>
+<main id="main">
+  <header>
+    <div class="cap"><h1><span id="cap">活動限界まで</span></h1><p>ACTIVE TIME REMAINING</p></div>
+    <ul class="lamps" id="lamps">
+      <li data-s="stop"><b>停止</b>STOP</li><li data-s="run" class="go"><b>作動</b>ACTIVE</li>
+      <li data-s="caution"><b>警戒</b>CAUTION</li><li data-s="limit"><b>限界</b>LIMIT</li>
+    </ul>
+  </header>
+  <div class="read"><div class="row" id="row" role="timer"></div></div>
+  <div class="gauge"><svg id="gauge" aria-hidden="true"></svg><output id="pct">100%</output></div>
+  <button id="end" hidden aria-label="時間到，按一下解除警報"></button>
+</main>
+<div class="tape"></div>
+<footer>
+  <fieldset id="setup">
+    <div class="hms">
+      <input id="h" type="number" inputmode="numeric" min="0" max="99"><label for="h">時</label>
+      <input id="m" type="number" inputmode="numeric" min="0" max="5999"><label for="m">分</label>
+      <input id="s" type="number" inputmode="numeric" min="0" max="59"><label for="s">秒</label>
+    </div>
+    <div class="pre" id="pre"></div>
+  </fieldset>
+  <div class="name"><label for="label">標題</label><input id="label" maxlength="20" autocomplete="off"></div>
+  <div class="act">
+    <button class="k" id="go" title="空白鍵">開始</button>
+    <button class="k" id="reset" title="R">重設</button>
+    <button class="k" id="plus">+1 分</button>
+    <button class="k" id="snd" title="M" aria-pressed="true">聲音 開</button>
+    <button class="k" id="full" title="F">全螢幕</button>
+  </div>
+</footer>
+<script>
+{
+const $=i=>document.getElementById(i), B=document.body, KEY='eva-timer', MAX=359999, LABEL='活動限界まで';
+const pad=n=>String(n).padStart(2,'0');
+
+/* ---- state: set = chosen seconds, span = ms that count as 100%, left = ms when not running, end = deadline ---- */
+let st={set:300,span:300000,left:300000,end:0,mode:'stop',label:LABEL,sound:true};
+const load=()=>{let d=window.claude?.hot?.data;
+  if(!d)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(d&&typeof d.set==='number')st={...st,...d}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const left=()=>st.mode==='run'?Math.max(0,st.end-Date.now()):st.left;
+
+/* ---- build digits and gauge ---- */
+const P=['14,4 86,4 70,24 30,24','90,8 90,86 80,93 70,82 70,28','90,184 90,106 80,99 70,110 70,164',
+ '14,188 86,188 70,168 30,168','10,184 10,106 20,99 30,110 30,164','10,8 10,86 20,93 30,82 30,28','23,96 33,86 67,86 77,96 67,106 33,106'];
+const MAP=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'].map(s=>[...'abcdefg'].map(c=>s.includes(c)));
+const digit=x=>`<g transform="translate(${x})">${P.map(p=>`<polygon class="seg" points="${p}"/>`).join('')}</g>`;
+const group=`<svg class="g" viewBox="0 0 230 226" aria-hidden="true">${digit(10)}${digit(120)}<text x="115" y="218"></text></svg>`;
+const colon='<svg class="c" viewBox="0 0 40 226" aria-hidden="true"><rect class="seg on" x="9" y="52" width="22" height="22"/><rect class="seg on" x="9" y="118" width="22" height="22"/></svg>';
+$('row').innerHTML=[group,group,group].join(colon);
+const digits=[...document.querySelectorAll('.g g')].map(g=>[...g.children]), units=[...document.querySelectorAll('.g text')];
+const N=48;
+{ const r=20,w=r*1.5,hh=r*.866; let o='';
+  for(let i=0;i<N;i++){const cx=r+i*w,cy=hh+(i%2)*hh;
+    o+=`<polygon class="hx" points="${[0,1,2,3,4,5].map(k=>[cx+(r-2)*Math.cos(k*Math.PI/3),cy+(r-2)*Math.sin(k*Math.PI/3)].map(v=>v.toFixed(1)).join()).join(' ')}"/>`}
+  $('gauge').setAttribute('viewBox',`0 0 ${(N-1)*w+2*r} ${hh*3}`);$('gauge').innerHTML=o}
+const cells=[...$('gauge').children];
+const PRE=[1,3,5,10,25,60];
+$('pre').innerHTML=PRE.map(p=>`<button class="k" data-m="${p}">${p} 分</button>`).join('');
+
+/* ---- drawing ---- */
+const seen={};
+const once=(k,v,f)=>{if(seen[k]!==v){seen[k]=v;f(v)}};
+function draw(){
+  const ms=left(), sec=Math.floor(ms/1000), hrs=sec>=3600;
+  const parts=hrs?[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60]:[Math.floor(sec/60),sec%60,Math.floor(ms/10)%100];
+  once('unit',hrs,()=>(hrs?['時 HOUR','分 MIN','秒 SEC']:['分 MIN','秒 SEC','1/100 秒']).forEach((t,i)=>units[i].textContent=t));
+  [...parts.map(pad).join('')].forEach((c,i)=>once('d'+i,c,()=>digits[i].forEach((p,k)=>p.classList.toggle('on',MAP[c][k]))));
+  const f=st.span?Math.min(1,ms/st.span):0;
+  once('cells',Math.ceil(f*N),n=>cells.forEach((c,i)=>c.classList.toggle('on',i<n)));
+  once('pct',Math.ceil(f*100),n=>$('pct').textContent=n+'%');
+  const low=ms<st.span&&ms<=Math.min(60000,st.span*.2);
+  const look=st.mode==='limit'?'limit':low?'caution':st.mode;
+  once('look',look+st.mode,()=>{
+    B.classList.toggle('caution',look==='caution');B.classList.toggle('limit',look==='limit');
+    for(const l of $('lamps').children)l.classList.toggle('lit',l.dataset.s===look||(l.dataset.s===st.mode));
+  });
+  once('sec',sec+st.mode,()=>{
+    const t=(sec>=3600?Math.floor(sec/3600)+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
+    $('row').setAttribute('aria-label','剩餘 '+t);
+    document.title=st.mode==='stop'?'活動限界倒數計時器':st.mode==='limit'?'時間到':t;
+  });
+}
+function ui(){
+  $('setup').disabled=st.mode==='run';
+  $('go').textContent={run:'暫停',limit:'解除警報',stop:st.left<st.span?'繼續':'開始'}[st.mode];
+  $('go').disabled=st.mode==='stop'&&st.left<=0;
+  $('snd').textContent='聲音 '+(st.sound?'開':'關');$('snd').setAttribute('aria-pressed',st.sound);
+  const was=$('end').hidden;$('end').hidden=st.mode!=='limit';
+  if(was&&st.mode==='limit')hexes();
+  draw();
+}
+const fields=()=>{$('h').value=Math.floor(st.set/3600);$('m').value=Math.floor(st.set/60)%60;$('s').value=st.set%60};
+function fit(){const e=$('cap');e.textContent=st.label.trim()||LABEL;
+  e.style.transform=`scaleX(${Math.min(.82,e.closest('.cap').clientWidth/e.offsetWidth)})`}
+function hexes(){
+  const W=$('main').clientWidth,H=$('main').clientHeight,r=Math.max(44,Math.min(W,H)/9),w=r*1.5,h=r*1.732;let o='';
+  for(let i=0;i*w<W+r;i++)for(let j=0;j*h<H+h;j++){
+    const x=i*w,y=j*h+(i%2)*h/2,d=Math.hypot(x-W/2,y-H/2)/Math.hypot(W,H);
+    o+=`<g style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/><text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">警告</text></g>`}
+  $('end').innerHTML=`<svg aria-hidden="true">${o}</svg><strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
+}
+
+/* ---- sound ---- */
+let ac,alarm=0,rings=0;
+const wake=()=>{try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}};
+function tone(f,at,len,type='square',vol=.12){
+  if(!st.sound||!ac||ac.state!=='running')return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+len*.8);g.gain.linearRampToValueAtTime(0,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
+const ring=()=>{if(++rings>30)return hush();tone(880,0,.42,'sawtooth');tone(620,.46,.42,'sawtooth')};
+const hush=()=>{clearInterval(alarm);alarm=0;rings=0};
+
+/* ---- actions ---- */
+let lock;
+async function awakeLock(){try{
+  if(st.mode==='run'&&!document.hidden){if(!lock||lock.released)lock=await navigator.wakeLock?.request('screen')}
+  else{await lock?.release();lock=null}}catch{}}
+const commit=()=>{save();ui();awakeLock()};
+function rewind(){hush();st.mode='stop';st.span=st.left=st.set*1000;commit()}
+function toggle(){wake();
+  if(st.mode==='limit')return rewind();
+  if(st.mode==='run'){st.left=left();st.mode='stop'}
+  else{if(st.left<=0)return;st.end=Date.now()+st.left;st.mode='run';lastBeep=0;tone(1200,0,.08)}
+  commit()}
+function setTime(sec,sync=true){st.set=Math.max(0,Math.min(MAX,Math.round(sec)||0));rewind();if(sync)fields()}
+function plus(){
+  if(st.mode==='limit')rewind();
+  const now=Math.min(MAX*1000,left()+60000);
+  if(st.mode==='stop'&&st.left===st.span)return setTime(now/1000);
+  if(st.mode==='run')st.end=Date.now()+now;else st.left=now;
+  st.span=Math.max(st.span,now);commit()}
+function sound(){st.sound=!st.sound;wake();commit()}
+let lastBeep=0;
+function check(){
+  if(st.mode!=='run')return;
+  const ms=left(),n=Math.ceil(ms/1000);
+  if(ms<=0){st.mode='limit';st.left=0;commit();poke();hush();ring();alarm=setInterval(ring,1000)}
+  else if(n<=10&&n!==lastBeep){lastBeep=n;tone(n<=3?1500:1000,0,.09)}
+}
+
+/* ---- full screen ---- */
+let idle;
+function poke(){B.classList.add('awake');clearTimeout(idle);idle=setTimeout(()=>{if(st.mode!=='limit')B.classList.remove('awake')},2500)}
+const setFs=on=>{B.classList.toggle('fs',on);$('full').textContent=on?'離開全螢幕':'全螢幕';poke()};
+async function full(){
+  if(B.classList.contains('fs')){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});return setFs(false)}
+  setFs(true); // browsers without the API (iPhone) still get the controls-free view
+  try{await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{}
+}
+document.addEventListener('fullscreenchange',()=>setFs(!!document.fullscreenElement));
+
+/* ---- wiring ---- */
+$('go').onclick=toggle;$('reset').onclick=rewind;$('plus').onclick=plus;$('snd').onclick=sound;$('full').onclick=full;$('end').onclick=rewind;
+$('pre').onclick=e=>{const b=e.target.closest('[data-m]');if(b)setTime(b.dataset.m*60)};
+for(const i of['h','m','s']){
+  $(i).oninput=()=>setTime((+$('h').value||0)*3600+(+$('m').value||0)*60+(+$('s').value||0),false);
+  $(i).onchange=fields;$(i).onfocus=e=>e.target.select()}
+$('label').oninput=e=>{st.label=e.target.value;save();fit()};
+// a mouse click should not leave a button holding the space bar
+document.addEventListener('click',e=>{if(e.detail)e.target.closest('button')?.blur()});
+for(const ev of['pointermove','pointerdown','keydown'])addEventListener(ev,()=>{poke();if(ev!=='pointermove'&&(ac||st.mode!=='stop'))wake()});
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  const t=e.target.tagName,k=e.key.toLowerCase();
+  if(e.key==='Enter'&&t==='INPUT'){e.target.blur();if(e.target.id!=='label')toggle();return}
+  if(t==='INPUT')return;
+  if(k===' '){if(t!=='BUTTON'){e.preventDefault();toggle()}}
+  else if(k==='r')rewind();else if(k==='m')sound();else if(k==='f')full();
+  else if(k==='escape'&&B.classList.contains('fs')&&!document.fullscreenElement)setFs(false);
+});
+document.addEventListener('visibilitychange',()=>{check();awakeLock()});
+const ro=new ResizeObserver(()=>{fit();if(st.mode==='limit')hexes()});ro.observe($('main'));
+document.fonts?.ready.then(fit);
+
+load();
+window.claude?.hot?.snapshot?.(()=>st);
+if(st.mode==='run'&&st.end<=Date.now()){st.mode='limit';st.left=0} // ran out while the page was closed
+$('label').value=st.label;fields();fit();ui();
+setInterval(check,100); // keeps time in background tabs, where animation frames stop
+const frame=()=>{if(st.mode==='run'){check();draw()}requestAnimationFrame(frame)};frame();
+}
+</script>
+</body>
+</html>
