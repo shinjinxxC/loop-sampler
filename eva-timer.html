@@ -76,6 +76,7 @@ h1 span{display:inline-block;transform-origin:0 50%}
 #hive svg{width:100%;height:100%}
 #hive polygon{fill:#000;stroke:var(--on);stroke-width:3}
 #hive text{fill:var(--on);font:900 26px var(--min);text-anchor:middle}
+#hive .hit polygon{fill:var(--on)}#hive .hit text{fill:#000}
 #hive g{transform-box:fill-box;transform-origin:center;animation:pop .25s both}
 .band{position:relative;background:var(--bg);border:solid var(--on);border-width:clamp(4px,1cqh,10px) 0;padding:4cqh 16px 2cqh;display:grid;justify-items:center}
 .band .row{width:min(100%,48cqh*3.4)}
@@ -254,21 +255,38 @@ function comb(word,area=1,inset=0){ // area scales each cell; inset shrinks its 
   return `<svg aria-hidden="true">${o}</svg>`}
 // every 4.5 s the cells of el go from rest to lit, centre outwards (1.5 s), hold (1.5 s),
 // go to gone the same way (1.5 s)
+const CYCLE=4.5, SWEEP=1.5, HOLD=1.5, CELL=.3; // seconds
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function wave(near,rest,lit,gone){ // keyframes for a cell; near is 0 at the centre, 1 at the far corner
+  const at=s=>Math.min(1,s/CYCLE), lag=near*(SWEEP-CELL), out=SWEEP+HOLD+lag;
+  return[{...rest,offset:0},{...rest,offset:at(lag),easing:'ease-out'},{...lit,offset:at(lag+CELL)},
+    {...lit,offset:at(out)},{...gone,offset:at(out+CELL)},{...gone,offset:1}]}
+function play(e,frames,start,iterations){const a=e.animate(frames,{duration:CYCLE*1000,iterations});a.startTime=start;return a}
+const farthest=all=>Math.max(...all.map(g=>+g.dataset.d));
 function sweep(el,rest,lit,gone){
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-  const t0=document.timeline.currentTime, all=[...el.querySelectorAll('g')], far=Math.max(...all.map(g=>+g.dataset.d));
-  const CYCLE=4.5, SWEEP=1.5, HOLD=1.5, CELL=.3, at=s=>Math.min(1,s/CYCLE); // seconds
-  for(const g of all){
-    const lag=g.dataset.d/far*(SWEEP-CELL), out=SWEEP+HOLD+lag;
-    g.animate([{...rest,offset:0},{...rest,offset:at(lag),easing:'ease-out'},{...lit,offset:at(lag+CELL)},
-      {...lit,offset:at(out)},{...gone,offset:at(out+CELL)},{...gone,offset:1}],
-      {duration:CYCLE*1000,iterations:Infinity}).startTime=t0}
-}
-function hive(){ // count up: filled cells, moving only in full screen
-  $('hive').innerHTML=comb(WORD[st.skin],1,4);
-  if(!B.classList.contains('fs'))return;
-  if(st.skin==='wall')sweep($('hive'),{opacity:.2},{opacity:1},{opacity:.2}); // the wall dims to 20% but never goes out
-  else sweep($('hive'),{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1)'})}
+  if(calm.matches)return;
+  const t0=document.timeline.currentTime, all=[...el.querySelectorAll('g')], far=farthest(all);
+  for(const g of all)play(g,wave(g.dataset.d/far,rest,lit,gone),t0,Infinity);
+  return t0}
+const struck=all=>{const p=.15+Math.random()*.2;return all.filter(()=>Math.random()<p)}; // 15-35% of the wall
+function attack(t0){ // each pulse a new random set of cells lights up solid red with black text
+  const all=[...$('hive').querySelectorAll('g')], far=farthest(all), ON='var(--on)';
+  (function round(){
+    if(!all[0].isConnected)return; // the wall was redrawn
+    const start=t0+Math.floor((document.timeline.currentTime-t0)/(CYCLE*1000)+.001)*CYCLE*1000;
+    for(const g of struck(all)){
+      const near=g.dataset.d/far,[cell,text]=g.children;
+      play(cell,wave(near,{fill:'#000'},{fill:ON},{fill:'#000'}),start,1);
+      play(text,wave(near,{fill:ON},{fill:'#000'},{fill:ON}),start,1)}
+    play($('hive'),[],start,1).onfinish=round; // clock for the next pulse
+  })()}
+function hive(){ // count up: outlined cells, moving only in full screen
+  const el=$('hive'), wall=st.skin==='wall', fs=B.classList.contains('fs');
+  el.innerHTML=comb(WORD[st.skin],1,4);
+  if(wall&&(!fs||calm.matches))for(const g of struck([...el.querySelectorAll('g')]))g.classList.add('hit');
+  if(!fs)return;
+  if(!wall)sweep(el,{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1)'});
+  else{const t0=sweep(el,{opacity:.2},{opacity:1},{opacity:.2});if(t0!=null)attack(t0)}} // the wall dims to 20% but never goes out
 function mesh(){ // countdown: lines only, never fully dark
   $('mesh').innerHTML=comb('',.25,2.6);sweep($('mesh'),{opacity:.05},{opacity:.22},{opacity:.05})}
 function hexes(){
