@@ -235,19 +235,20 @@ function ui(){
 const fields=()=>{$('h').value=Math.floor(st.set/3600);$('m').value=Math.floor(st.set/60)%60;$('s').value=st.set%60};
 function fit(){const e=$('cap');e.textContent=st.label.trim()||LABEL;
   e.style.transform=`scaleX(${Math.min(.82,e.closest('.cap').clientWidth/e.offsetWidth)})`}
-function comb(word){
-  const W=$('main').clientWidth,H=$('main').clientHeight,r=Math.max(44,Math.min(W,H)/9),w=r*1.5,h=r*1.732;let o='';
+function comb(word,area=1){ // area scales each cell's area
+  const W=$('main').clientWidth,H=$('main').clientHeight,r=Math.max(44,Math.min(W,H)/9)*Math.sqrt(area),w=r*1.5,h=r*1.732;let o='';
   for(let i=0;i*w<W+r;i++)for(let j=0;j*h<H+h;j++){
     const x=i*w,y=j*h+(i%2)*h/2,d=Math.hypot(x-W/2,y-H/2)/Math.hypot(W,H);
     o+=`<g data-d="${d.toFixed(3)}" style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/>${word&&`<text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">${word}</text>`}</g>`}
   return `<svg aria-hidden="true">${o}</svg>`}
-// every 5 s the cells of el go from rest to lit, centre outwards (1.5 s), hold (2 s), then go to gone the same way (1.5 s)
+// every 5 s the cells of el go from rest to lit, centre outwards (1.5 s), hold (1.5 s),
+// go to gone the same way (1.5 s), then rest (0.5 s)
 function sweep(el,rest,lit,gone){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const t0=document.timeline.currentTime, all=[...el.querySelectorAll('g')], far=Math.max(...all.map(g=>+g.dataset.d));
-  const CYCLE=5, SWEEP=1.5, CELL=.3, at=s=>Math.min(1,s/CYCLE); // seconds
+  const CYCLE=5, SWEEP=1.5, HOLD=1.5, CELL=.3, at=s=>Math.min(1,s/CYCLE); // seconds
   for(const g of all){
-    const lag=g.dataset.d/far*(SWEEP-CELL), out=CYCLE-SWEEP+lag;
+    const lag=g.dataset.d/far*(SWEEP-CELL), out=SWEEP+HOLD+lag;
     g.animate([{...rest,offset:0},{...rest,offset:at(lag),easing:'ease-out'},{...lit,offset:at(lag+CELL)},
       {...lit,offset:at(out)},{...gone,offset:at(out+CELL)},{...gone,offset:1}],
       {duration:CYCLE*1000,iterations:Infinity}).startTime=t0}
@@ -256,7 +257,7 @@ function hive(){ // count up: filled cells, moving only in full screen
   $('hive').innerHTML=comb('待機');
   if(B.classList.contains('fs'))sweep($('hive'),{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1)'})}
 function mesh(){ // countdown: lines only, never fully dark
-  $('mesh').innerHTML=comb('');sweep($('mesh'),{opacity:.05},{opacity:.22},{opacity:.05})}
+  $('mesh').innerHTML=comb('',.5);sweep($('mesh'),{opacity:.05},{opacity:.22},{opacity:.05})}
 function hexes(){
   $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
 }
