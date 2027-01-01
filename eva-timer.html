@@ -257,7 +257,7 @@ function hive(){ // count up: filled cells, moving only in full screen
   $('hive').innerHTML=comb('待機');
   if(B.classList.contains('fs'))sweep($('hive'),{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1)'})}
 function mesh(){ // countdown: lines only, never fully dark
-  $('mesh').innerHTML=comb('',.5);sweep($('mesh'),{opacity:.05},{opacity:.22},{opacity:.05})}
+  $('mesh').innerHTML=comb('',.25);sweep($('mesh'),{opacity:.05},{opacity:.22},{opacity:.05})}
 function hexes(){
   $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
 }
