@@ -70,7 +70,7 @@ h1 span{display:inline-block;transform-origin:0 50%}
 #hive svg{width:100%;height:100%}
 #hive polygon{fill:var(--on);stroke:var(--bg);stroke-width:5}
 #hive text{fill:var(--bg);font:900 26px var(--min);text-anchor:middle}
-#hive g{animation:pop .25s both}
+#hive g{transform-box:fill-box;transform-origin:center;animation:pop .25s both}
 .band{position:relative;background:var(--bg);border:solid var(--on);border-width:clamp(4px,1cqh,10px) 0;padding:4cqh 16px 2cqh;display:grid;justify-items:center}
 .band .row{width:min(100%,48cqh*3.4)}
 .up header,.up .read,.up .gauge{visibility:hidden}
@@ -233,9 +233,18 @@ function comb(word){
   const W=$('main').clientWidth,H=$('main').clientHeight,r=Math.max(44,Math.min(W,H)/9),w=r*1.5,h=r*1.732;let o='';
   for(let i=0;i*w<W+r;i++)for(let j=0;j*h<H+h;j++){
     const x=i*w,y=j*h+(i%2)*h/2,d=Math.hypot(x-W/2,y-H/2)/Math.hypot(W,H);
-    o+=`<g style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/><text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">${word}</text></g>`}
+    o+=`<g data-d="${d.toFixed(3)}" style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/><text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">${word}</text></g>`}
   return `<svg aria-hidden="true">${o}</svg>`}
-const hive=()=>{$('hive').innerHTML=comb('待機')};
+// full screen: every 5 s the cells open from the centre outwards, hold, then clear together
+function hive(){
+  $('hive').innerHTML=comb('待機');
+  if(!B.classList.contains('fs')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const t0=document.timeline.currentTime;
+  for(const g of $('hive').querySelectorAll('g')){
+    const at=.02+g.dataset.d*.8, shut={opacity:0,transform:'scale(.2)'}, open={opacity:1,transform:'scale(1)'};
+    g.animate([{...shut,offset:0},{...shut,offset:at,easing:'ease-out'},{...open,offset:at+.07},{...open,offset:.93},{opacity:0,transform:'scale(1)',offset:1}],
+      {duration:5000,iterations:Infinity}).startTime=t0}
+}
 function hexes(){
   $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
 }
@@ -288,7 +297,7 @@ function check(){
 /* ---- full screen ---- */
 let idle;
 function poke(){B.classList.add('awake');clearTimeout(idle);idle=setTimeout(()=>{if(st.mode!=='limit')B.classList.remove('awake')},2500)}
-const setFs=on=>{B.classList.toggle('fs',on);$('full').textContent=on?'離開全螢幕':'全螢幕';poke()};
+const setFs=on=>{B.classList.toggle('fs',on);$('full').textContent=on?'離開全螢幕':'全螢幕';if(st.view==='up')hive();poke()};
 async function full(){
   if(B.classList.contains('fs')){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});return setFs(false)}
   setFs(true); // browsers without the API (iPhone) still get the controls-free view
