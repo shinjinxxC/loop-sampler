@@ -226,7 +226,7 @@ function draw(){
   once('sec',sec+st.mode,()=>{
     const t=clock(sec);
     $('row').setAttribute('aria-label','剩餘 '+t);
-    document.title=st.mode==='stop'?'活動限界倒數計時器':st.mode==='limit'?'時間到':t;
+    document.title=st.mode==='stop'?'活動限界倒數計時器':st.mode==='limit'?'活動限界':t;
   });
 }
 function ui(){
@@ -272,7 +272,7 @@ function hive(){ // count up: filled cells, moving only in full screen
 function mesh(){ // countdown: lines only, never fully dark
   $('mesh').innerHTML=comb('',.25);sweep($('mesh'),{opacity:.05},{opacity:.22},{opacity:.05})}
 function hexes(){
-  $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
+  $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>TIME LIMIT REACHED</small></strong>`;
 }
 
 /* ---- sound ---- */
