@@ -235,15 +235,17 @@ function comb(word){
     const x=i*w,y=j*h+(i%2)*h/2,d=Math.hypot(x-W/2,y-H/2)/Math.hypot(W,H);
     o+=`<g data-d="${d.toFixed(3)}" style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/><text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">${word}</text></g>`}
   return `<svg aria-hidden="true">${o}</svg>`}
-// full screen: every 5 s the cells open from the centre outwards, hold, then clear together
+// full screen: every 5 s the cells open from the centre outwards (1.5 s), hold (2 s), then fade the same way (1.5 s)
 function hive(){
   $('hive').innerHTML=comb('待機');
   if(!B.classList.contains('fs')||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-  const t0=document.timeline.currentTime;
-  for(const g of $('hive').querySelectorAll('g')){
-    const at=.02+g.dataset.d*.8, shut={opacity:0,transform:'scale(.2)'}, open={opacity:1,transform:'scale(1)'};
-    g.animate([{...shut,offset:0},{...shut,offset:at,easing:'ease-out'},{...open,offset:at+.07},{...open,offset:.93},{opacity:0,transform:'scale(1)',offset:1}],
-      {duration:5000,iterations:Infinity}).startTime=t0}
+  const t0=document.timeline.currentTime, all=[...$('hive').querySelectorAll('g')], far=Math.max(...all.map(g=>+g.dataset.d));
+  const CYCLE=5, SWEEP=1.5, CELL=.3, at=s=>Math.min(1,s/CYCLE); // seconds
+  for(const g of all){
+    const lag=g.dataset.d/far*(SWEEP-CELL), out=CYCLE-SWEEP+lag, shut={opacity:0,transform:'scale(.2)'}, open={opacity:1,transform:'scale(1)'};
+    g.animate([{...shut,offset:0},{...shut,offset:at(lag),easing:'ease-out'},{...open,offset:at(lag+CELL)},
+      {...open,offset:at(out)},{...open,opacity:0,offset:at(out+CELL)},{...open,opacity:0,offset:1}],
+      {duration:CYCLE*1000,iterations:Infinity}).startTime=t0}
 }
 function hexes(){
   $('end').innerHTML=comb('警告')+`<strong><span>活動限界</span><small>時間到　TIME LIMIT REACHED</small></strong>`;
