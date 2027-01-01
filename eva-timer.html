@@ -17,7 +17,7 @@ body{margin:0;color-scheme:dark;background:var(--bg);color:var(--on);font:500 16
   display:flex;flex-direction:column;overflow:hidden;
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 body.caution,body.limit{--on:var(--red);--off:#2a0603;--line:#8f1408}
-.tape{flex:none;height:clamp(8px,1.6vh,18px);background:repeating-linear-gradient(-45deg,var(--on) 0 14px,var(--bg) 14px 28px)}
+.tape{flex:none;height:clamp(24px,4.8vh,54px);background:repeating-linear-gradient(-45deg,var(--on) 0 14px,var(--bg) 14px 28px)}
 
 /* readout */
 main{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;gap:clamp(8px,2vh,28px);
@@ -104,7 +104,12 @@ button.k:disabled{cursor:not-allowed}
 .name{display:flex;align-items:center;gap:8px;flex:0 1 250px}
 .name label{flex:none}.name input{width:100%;font-size:16px}
 @media(max-width:600px){footer{gap:10px}.act{width:100%}.act .k{flex:1 1 28%}.name{flex:1 1 100%}.pre,.view{width:100%}.view .k{flex:1}.pre .k{flex:1;padding:0 4px}}
-@media(max-height:480px){footer{padding-block:6px}body:not(.fs) .name{display:none}}
+@media(max-height:480px){ /* phone on its side: one row of controls, room for the digits */
+  footer{padding-block:6px;flex-wrap:nowrap;gap:10px;overflow-x:auto}
+  footer>*,.act,.hms{flex:none;flex-wrap:nowrap}.view,.act{width:auto}.act .k{flex:none}
+  .pre,.name{display:none}.hms input{width:46px}.hms label{margin:0}#go{min-width:84px}footer button.k{padding:0 8px}
+  main{padding-block:8px;gap:6px}.gauge svg{max-height:7vh}
+}
 
 /* full screen: the readout takes everything, controls float in on movement */
 .fs footer{position:fixed;inset:auto 0 0;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));transition:opacity .25s,visibility .25s}
