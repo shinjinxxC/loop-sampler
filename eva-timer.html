@@ -241,12 +241,12 @@ function comb(word,area=1){ // area scales each cell's area
     const x=i*w,y=j*h+(i%2)*h/2,d=Math.hypot(x-W/2,y-H/2)/Math.hypot(W,H);
     o+=`<g data-d="${d.toFixed(3)}" style="animation-delay:${(d*1.6).toFixed(2)}s"><polygon points="${[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3)).toFixed(1)+','+(y+r*Math.sin(k*Math.PI/3)).toFixed(1)).join(' ')}"/>${word&&`<text x="${x}" y="${y+r*.2}" style="font-size:${r*.55}px">${word}</text>`}</g>`}
   return `<svg aria-hidden="true">${o}</svg>`}
-// every 5 s the cells of el go from rest to lit, centre outwards (1.5 s), hold (1.5 s),
-// go to gone the same way (1.5 s), then rest (0.5 s)
+// every 4.5 s the cells of el go from rest to lit, centre outwards (1.5 s), hold (1.5 s),
+// go to gone the same way (1.5 s)
 function sweep(el,rest,lit,gone){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const t0=document.timeline.currentTime, all=[...el.querySelectorAll('g')], far=Math.max(...all.map(g=>+g.dataset.d));
-  const CYCLE=5, SWEEP=1.5, HOLD=1.5, CELL=.3, at=s=>Math.min(1,s/CYCLE); // seconds
+  const CYCLE=4.5, SWEEP=1.5, HOLD=1.5, CELL=.3, at=s=>Math.min(1,s/CYCLE); // seconds
   for(const g of all){
     const lag=g.dataset.d/far*(SWEEP-CELL), out=SWEEP+HOLD+lag;
     g.animate([{...rest,offset:0},{...rest,offset:at(lag),easing:'ease-out'},{...lit,offset:at(lag+CELL)},
